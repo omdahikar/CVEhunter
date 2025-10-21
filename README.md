@@ -62,17 +62,17 @@ make test
 ```sh
 python -m src.analyzer example.py
 # or, if installed as a CLI:
-cvehunterai example.py
+python analyzer.py example.py
 ```
 
 For other languages you can pass --lang. Supported: python, php, js
 
 ```sh
 # PHP
-cvehunterai example.php --lang php
+python analyzer.py example.php --lang php
 
 # JavaScript
-cvehunterai example.js --lang js
+python analyzer.py example.js --lang js
 ```
 
 ### Example output
