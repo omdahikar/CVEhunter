@@ -1,0 +1,6 @@
+# In requirements.txt
+python-dotenv
+openai
+termcolor
+semgrep
+google-generativeai

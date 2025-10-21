@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cvehunterai"
+version = "0.1.0"
+description = "A hybrid SAST and HTTP request analyzer powered by AI."
+readme = "README.md"
+requires-python = ">=3.8"
+dependencies = [
+    "python-dotenv",
+    "openai>=1.0.0",
+    "termcolor",
+    "semgrep",
+    "google-generativeai",
+]
+
+[project.scripts]
+cvehunterai = "analyzer:main"

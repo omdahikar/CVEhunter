@@ -1,0 +1,58 @@
+# In semgrep_rules/simple_rules.yml
+rules:
+  - id: php-eval-rce
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: assert($X)
+    message: "eval/assert with user-controlled input can lead to remote code execution"
+    languages: [php]
+    severity: ERROR
+
+  # --- CORRECTED PHP SQL INJECTION RULE ---
+  - id: php-sqli
+    patterns:
+      - pattern: mysqli_query($CONN, $Q)
+      - pattern-inside: |
+          $Q = "..." . $INPUT;
+          ...
+    message: "Potential SQL injection: building SQL queries from user input by concatenating strings."
+    languages: [php]
+    severity: WARNING
+
+  - id: js-innerhtml-xss
+    pattern: $EL.innerHTML = $X
+    message: "Assigning to innerHTML may cause XSS when $X contains untrusted input"
+    languages: [javascript]
+    severity: WARNING
+
+  - id: js-eval
+    patterns:
+      - pattern-either:
+        - pattern: eval($X)
+        - pattern: new Function($X)
+    message: "eval/new Function usage can allow code injection"
+    languages: [javascript]
+    severity: ERROR
+
+  - id: python-pickle
+    pattern: pickle.load($X)
+    message: "pickle.load on untrusted data can lead to remote code execution"
+    languages: [python]
+    severity: ERROR
+
+  - id: python-yaml-load
+    pattern: yaml.load($X)
+    message: "yaml.load can execute arbitrary constructors; use safe_load()"
+    languages: [python]
+    severity: WARNING
+
+  - id: html-javascript-in-href
+    patterns:
+      - pattern: <a href="javascript:...">
+    message: "A `javascript:` URI was found in an anchor tag href attribute. This is a common vector for Cross-Site Scripting (XSS)."
+    languages: [html]
+    severity: WARNING
+  
+  # I removed the Java rule for now as we don't have a Java parser set up,
+  # but you can add it back later if you expand the tool.

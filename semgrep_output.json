@@ -1,0 +1,25 @@
+C:\Users\Administrator\Desktop\main projects\CVEHunterAI\venv\Lib\site-packages\opentelemetry\instrumentation\dependencies.py:4: UserWarning: pkg_resources is deprecated as an API. See https://setuptools.pypa.io/en/latest/pkg_resources.html. The pkg_resources package is slated for removal as early as 2025-11-30. Refrain from using this package or pin to Setuptools<81.
+  from pkg_resources import (
+               
+               
+┌─────────────┐
+│ Scan Status │
+└─────────────┘
+  Scanning 1 file tracked by git with 1 Code rule:
+  Scanning 1 file.
+{"version":"1.130.0","results":[{"check_id":"semgrep_rules.php-eval-rce","path":"c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php","start":{"line":18,"col":1,"offset":495},"end":{"line":18,"col":19,"offset":513},"extra":{"message":"eval/assert with user-controlled input can lead to remote code execution","metadata":{},"severity":"ERROR","fingerprint":"requires login","lines":"requires login","validation_state":"NO_VALIDATOR","engine_kind":"OSS"}}],"errors":[{"code":3,"level":"warn","type":["PartialParsing",[{"path":"c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php","start":{"line":5,"col":1,"offset":0},"end":{"line":5,"col":6,"offset":5}}]],"message":"Syntax error at line c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php:5:\n `<?php` was unexpected","path":"c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php","spans":[{"file":"c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php","start":{"line":5,"col":1,"offset":0},"end":{"line":5,"col":6,"offset":5}}]}],"paths":{"scanned":["c:\\Users\\Administrator\\Desktop\\main projects\\CVEHunterAI\\example.php"]},"time":{"rules":[],"rules_parse_time":0.003407001495361328,"profiling_times":{"config_time":0.19579482078552246,"core_time":0.40358734130859375,"ignores_time":0.0,"total_time":0.5993821620941162},"parsing_time":{"total_time":0.017041683197021484,"per_file_time":{"mean":0.017041683197021484,"std_dev":0.0},"very_slow_stats":{"time_ratio":0.0,"count_ratio":0.0},"very_slow_files":[]},"scanning_time":{"total_time":0.017041683197021484,"per_file_time":{"mean":0.017041683197021484,"std_dev":0.0},"very_slow_stats":{"time_ratio":0.0,"count_ratio":0.0},"very_slow_files":[]},"matching_time":{"total_time":0.0,"per_file_and_rule_time":{"mean":0.0,"std_dev":0.0},"very_slow_stats":{"time_ratio":0.0,"count_ratio":0.0},"very_slow_rules_on_files":[]},"tainting_time":{"total_time":0.0,"per_def_and_rule_time":{"mean":0.0,"std_dev":0.0},"very_slow_stats":{"time_ratio":0.0,"count_ratio":0.0},"very_slow_rules_on_defs":[]},"targets":[],"total_bytes":0,"max_memory_bytes":66101120},"engine_requested":"OSS","skipped_rules":[]}
+                
+                
+┌──────────────┐
+│ Scan Summary │
+└──────────────┘
+✅ Scan completed successfully.
+ • Findings: 1 (1 blocking)
+ • Rules run: 1
+ • Targets scanned: 1
+ • Parsed lines: ~94.7%
+ • No ignore information available
+ • For a detailed list of skipped files and lines, run semgrep with the --verbose flag
+Ran 1 rule on 1 file: 1 finding.
+
+A new version of Semgrep is available. See https://semgrep.dev/docs/upgrading

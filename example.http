@@ -1,0 +1,20 @@
+HTTP/1.1 403 Forbidden
+Date: Mon, 20 Oct 2025 15:18:21 GMT
+Content-Type: text/html; charset=iso-8859-1
+Connection: keep-alive
+CF-RAY: 99197cbcac51446f-BOM
+Vary: Accept-Encoding
+X-Cacheable: NO:403
+Cache-Control: max-age=0, must-revalidate, private
+X-Cache: MISS
+X-Cache-Group: normal
+Permissions-Policy: geolocation=(), midi=(), sync-xhr=(), microphone=(), camera=(), magnetometer=(), gyroscope=(), fullscreen=(self), payment=()
+Referrer-Policy: strict-origin-when-cross-origin
+Strict-Transport-Security: max-age=31536000; includeSubDomains
+X-Content-Type-Options: nosniff
+X-Frame-Options: SAMEORIGIN
+X-XSS-Protection: 1; mode=block
+cf-cache-status: DYNAMIC
+Set-Cookie: __cf_bm=9nLFjwsUPboYbZoye7Z2cIjN3IomZfbVLOKV8aIgdq0-1760973501-1.0.1.1-tWmSsuEiwrJtHlAi49aGriQZt2kkIqc_neEgzyt46T29X23Of0aLbXCmyD5_OPCnmdPbOFVmYdWhRBSVp_FG3VY4eGL1zWC4MXlKi_q.rfo; path=/; expires=Mon, 20-Oct-25 15:48:21 GMT; domain=.redoxengine.com; HttpOnly; Secure; SameSite=None
+Server: cloudflare
+alt-svc: h3=":443"; ma=86400
