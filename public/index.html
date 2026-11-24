@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Primary SEO Meta Tags -->
+  <title>CVEHunterAI — Free SAST Vulnerability Scanner, CVE Database & AI Security Co-Pilot</title>
+  <meta name="title" content="CVEHunterAI — Free SAST Vulnerability Scanner, CVE Database & AI Security Co-Pilot">
+  <meta name="description" content="Free worldwide SAST code security scanner, real-time CVE vulnerability intelligence database, and Gemini AI Co-Pilot for Python, JavaScript, PHP, Java, C/C++, Go, Solidity, and Bash. Detect OWASP Top 10 vulnerabilities instantly.">
+  <meta name="keywords" content="CVE Hunter, SAST scanner, AI code security, vulnerability scanner, static application security testing, OWASP Top 10, CWE detection, Gemini security AI, Solidity audit, SQL injection scanner, XSS hunter, free cybersecurity tools">
+  <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1">
+  <link rel="canonical" href="https://cvehunterai-app.web.app/">
+
+  <!-- Google Search Console Verification Tag -->
+  <meta name="google-site-verification" content="CVEHUNTERAI_GOOGLE_VERIFICATION_TOKEN">
+
+  <!-- Open Graph / Facebook -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://cvehunterai-app.web.app/">
+  <meta property="og:title" content="CVEHunterAI — Free SAST Vulnerability Scanner & AI Security Co-Pilot">
+  <meta property="og:description" content="Detect OWASP Top 10 vulnerabilities, query CVE intelligence, and generate AI-driven exploit analysis and remediation patches.">
+  <meta property="og:image" content="https://cvehunterai-app.web.app/og-image.png">
+
+  <!-- Twitter Card -->
+  <meta property="twitter:card" content="summary_large_image">
+  <meta property="twitter:url" content="https://cvehunterai-app.web.app/">
+  <meta property="twitter:title" content="CVEHunterAI — Advanced SAST & AI Security Platform">
+  <meta property="twitter:description" content="Instant SAST code analyzer and Google Gemini AI Security Co-Pilot for 9+ languages. Free online cybersecurity scanner.">
+  <meta property="twitter:image" content="https://cvehunterai-app.web.app/og-image.png">
+
+  <!-- JSON-LD Structured Data for Google Search -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CVEHunterAI",
+    "url": "https://cvehunterai-app.web.app",
+    "description": "Advanced Hybrid SAST and AI Vulnerability Hunter for 9+ programming languages with automated remediation.",
+    "applicationCategory": "SecurityApplication",
+    "operatingSystem": "All",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "featureList": [
+      "Static Application Security Testing (SAST)",
+      "OWASP Top 10 & CWE Detection",
+      "Real-time CVE Intelligence Search",
+      "Google Gemini 2.5 Flash AI Remediation",
+      "Multi-Language Support (Python, JS, PHP, Java, C/C++, Go, Solidity, Bash)"
+    ]
+  }
+  </script>
+
+  <!-- Google AdSense Site Verification & Ad Integration -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7804162911169489"
+       crossorigin="anonymous"></script>
+
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Markdown Parser -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+
+  <!-- Firebase v10 Compat App & Auth SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="/style.css?v=3.2.0">
+</head>
+<body>
+
+  <!-- Top Cyber Navigation -->
+  <header class="navbar">
+    <div class="nav-brand">
+      <div class="brand-icon">🕵️</div>
+      <div>
+        <div class="brand-title">CVEHunter<span class="highlight">AI</span> <span class="badge-v">Firebase Live</span></div>
+        <div class="brand-sub">Advanced Hybrid SAST & AI Vulnerability Hunter</div>
+      </div>
+    </div>
+
+    <div class="nav-status-items">
+      <div class="status-pill online"><span class="pulse-dot"></span> Live Global Engine</div>
+      <div class="status-pill db-pill" id="cveDbCount"><i class="fa-solid fa-database"></i> 856+ CVEs</div>
+      <button class="status-pill ai-pill-btn" onclick="openKeyModal()" title="Click to view or change AI configuration">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="aiModelStatusBadge">Gemini 2.5 Flash (Active)</span> <i class="fa-solid fa-gear" style="font-size:0.75rem; margin-left:4px;"></i>
+      </button>
+
+      <!-- Auth Section -->
+      <button class="cyber-btn primary small" id="navLoginBtn" onclick="openAuthModal()" title="Sign in with Google, GitHub, or Email">
+        <i class="fa-solid fa-right-to-bracket"></i> Sign In / Register
+      </button>
+
+      <div class="user-profile-menu-container" id="navUserProfile" style="display: none;">
+        <button class="user-pill-btn" onclick="toggleUserDropdown()" id="userPillBtn" title="Account profile and options">
+          <img id="navUserAvatar" class="user-avatar-img" src="" alt="Avatar" style="display: none;">
+          <span id="navUserAvatarFallback" class="user-avatar-fallback"><i class="fa-solid fa-user-shield"></i></span>
+          <span id="navUserName" class="nav-user-name">User</span>
+          <i class="fa-solid fa-chevron-down nav-dropdown-icon" id="userDropdownChevron"></i>
+        </button>
+
+        <div id="userDropdownMenu" class="user-dropdown-menu" style="display: none;">
+          <div class="user-dropdown-header">
+            <div class="user-dropdown-name" id="dropdownUserName">Security Researcher</div>
+            <div class="user-dropdown-email" id="dropdownUserEmail">researcher@cvehunter.ai</div>
+            <div class="user-dropdown-provider" id="dropdownUserProvider"><i class="fa-brands fa-google"></i> Google Account</div>
+          </div>
+          <button class="user-dropdown-item" onclick="openProfileModal()">
+            <i class="fa-solid fa-id-card"></i> Account Details
+          </button>
+          <button class="user-dropdown-item logout" onclick="handleLogout()">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Log Out
+          </button>
+          <div class="user-dropdown-divider"></div>
+          <button class="user-dropdown-item danger" onclick="openDeleteAccountModal()">
+            <i class="fa-solid fa-user-xmark"></i> Delete Account
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="main-container">
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         FULL-PAGE LOGIN & ACCESS GATEWAY (Visible to Unauthenticated Users)
+         ═══════════════════════════════════════════════════════════════════ -->
+    <section id="authGatewayView" class="auth-gateway-view">
+      <div class="auth-gateway-container">
+        
+        <!-- Left Hero / Brand Column -->
+        <div class="auth-hero-col">
+          <div class="auth-hero-badge"><span class="pulse-dot"></span> Next-Gen Application Security</div>
+          <h1 class="auth-hero-title">Protect Your Code with <span class="highlight">CVEHunterAI</span></h1>
+          <p class="auth-hero-sub">
+            The enterprise-grade SAST scanner and Google Gemini AI Security Co-Pilot. Detect OWASP Top 10 vulnerabilities, simulate exploits, and generate automated security patches in seconds.
+          </p>
+
+          <div class="auth-feature-list">
+            <div class="auth-feature-item">
+              <div class="feature-icon"><i class="fa-solid fa-code"></i></div>
+              <div>
+                <div class="feature-title">9 Programming Languages Supported</div>
+                <div class="feature-desc">Deep static analysis for Python, JavaScript, PHP, Java, C/C++, Go, Solidity, HTML, and Bash.</div>
+              </div>
+            </div>
+
+            <div class="auth-feature-item">
+              <div class="feature-icon"><i class="fa-solid fa-brain"></i></div>
+              <div>
+                <div class="feature-title">Gemini 2.5 Flash AI Co-Pilot</div>
+                <div class="feature-desc">Instant exploit feasibility analysis, CWE root-cause diagnosis, and production-ready code remediation.</div>
+              </div>
+            </div>
+
+            <div class="auth-feature-item">
+              <div class="feature-icon"><i class="fa-solid fa-database"></i></div>
+              <div>
+                <div class="feature-title">856+ CVE Threat Database</div>
+                <div class="feature-desc">Real-time vulnerability mapping to MITRE CWE and National Vulnerability Database (NVD) intelligence.</div>
+              </div>
+            </div>
+
+            <div class="auth-feature-item">
+              <div class="feature-icon"><i class="fa-solid fa-bolt"></i></div>
+              <div>
+                <div class="feature-title">Instant Zero-Install Access</div>
+                <div class="feature-desc">Runs entirely on high-performance cloud infrastructure with one-click report exports.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="auth-hero-footer">
+            <span class="trust-badge"><i class="fa-solid fa-shield-halved"></i> OWASP Top 10</span>
+            <span class="trust-badge"><i class="fa-solid fa-lock"></i> MITRE CWE</span>
+            <span class="trust-badge"><i class="fa-solid fa-award"></i> SANS Top 25</span>
+          </div>
+        </div>
+
+        <!-- Right Login Card Column -->
+        <div class="auth-card-col">
+          <div class="auth-gateway-card">
+            
+            <div class="auth-card-top">
+              <div class="auth-card-icon">🕵️</div>
+              <h2>Sign In to Workspace</h2>
+              <p>Enter your credentials to access the security analysis dashboard</p>
+            </div>
+
+            <!-- Social Single Sign-On -->
+            <div class="gateway-social-grid">
+              <button type="button" class="social-auth-btn google" onclick="triggerGatewaySocial('google')">
+                <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+                Continue with Google
+              </button>
+              
+              <div class="gateway-social-row">
+                <button type="button" class="social-auth-btn github" onclick="triggerGatewaySocial('github')">
+                  <i class="fa-brands fa-github"></i> GitHub
+                </button>
+                <button type="button" class="social-auth-btn microsoft" onclick="triggerGatewaySocial('microsoft')">
+                  <i class="fa-brands fa-microsoft" style="color: #00a4ef;"></i> Microsoft
+                </button>
+              </div>
+            </div>
+
+            <div class="auth-divider"><span>or with email</span></div>
+
+            <!-- Sign In / Sign Up Mode Switch -->
+            <div class="gateway-auth-tabs">
+              <button type="button" class="gateway-tab-btn active" id="gwSignInTab" onclick="switchGatewayMode('signin')">Sign In</button>
+              <button type="button" class="gateway-tab-btn" id="gwSignUpTab" onclick="switchGatewayMode('signup')">Create Free Account</button>
+            </div>
+
+            <!-- Email & Password Form -->
+            <form id="gatewayAuthForm" onsubmit="handleGatewayFormSubmit(event)">
+              <div id="gatewayAlert" class="auth-alert" style="display: none;"></div>
+
+              <div class="gateway-field-group">
+                <label for="gwEmailInput">Email Address</label>
+                <div class="input-with-icon">
+                  <i class="fa-solid fa-envelope input-icon"></i>
+                  <input type="email" id="gwEmailInput" class="cyber-input" placeholder="name@company.com" required autocomplete="email">
+                </div>
+              </div>
+
+              <div class="gateway-field-group">
+                <div class="field-label-row">
+                  <label for="gwPasswordInput">Password</label>
+                  <a href="#" class="forgot-link" id="gwForgotLink" onclick="handleGatewayForgotPassword(event)">Forgot password?</a>
+                </div>
+                <div class="input-with-icon">
+                  <i class="fa-solid fa-lock input-icon"></i>
+                  <input type="password" id="gwPasswordInput" class="cyber-input" placeholder="••••••••••••" required autocomplete="current-password">
+                </div>
+              </div>
+
+              <button type="submit" class="cyber-btn primary gateway-submit-btn" id="gwSubmitBtn">
+                <span id="gwSubmitBtnText">Sign In to Dashboard</span> <i class="fa-solid fa-arrow-right"></i>
+              </button>
+            </form>
+
+            <!-- Instant Guest Access Button -->
+            <div class="guest-access-divider">
+              <button type="button" class="guest-portal-btn" onclick="triggerGatewayGuest()">
+                <i class="fa-solid fa-user-secret"></i> Continue as Guest / Try Demo Instantly
+              </button>
+            </div>
+
+            <div class="auth-card-terms">
+              Protected by enterprise TLS & encrypted token persistence. By signing in, you agree to our Security Policies.
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════════════════════════════════════
+         PROTECTED SECURITY DASHBOARD (Visible Only After Authentication)
+         ═══════════════════════════════════════════════════════════════════ -->
+    <div id="dashboardView" style="display: none;">
+
+    <!-- Executive Overview Banner -->
+    <section class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-icon blue"><i class="fa-solid fa-code"></i></div>
+        <div class="metric-info">
+          <div class="metric-val" id="metricLanguages">9 Languages</div>
+          <div class="metric-label">Python · JS · PHP · HTML · Java · C/C++ · Go · Sol · Bash</div>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon red"><i class="fa-solid fa-shield-virus"></i></div>
+        <div class="metric-info">
+          <div class="metric-val" id="metricFindings">0</div>
+          <div class="metric-label">Vulnerabilities Detected in Session</div>
+        </div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-icon yellow"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="metric-info">
+          <div class="metric-val" id="metricCwes">0</div>
+          <div class="metric-label">CWE Categories Flagged</div>
+        </div>
+      </div>
+      <div class="metric-card" onclick="switchTab('ai')" style="cursor: pointer;" title="Open AI Security Co-Pilot">
+        <div class="metric-icon green"><i class="fa-solid fa-brain"></i></div>
+        <div class="metric-info">
+          <div class="metric-val">🤖 AI Co-Pilot Active</div>
+          <div class="metric-label">Exploit PoC, Patch & Deep Review</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Google Ads / Sponsored Partner Banner (Top) -->
+    <aside class="cyber-ad-banner" aria-label="Sponsored Partner Space">
+      <div class="cyber-ad-label"><i class="fa-solid fa-bullhorn"></i> Sponsored Partner · Google Ad Space</div>
+      <div class="cyber-ad-box">
+        <!-- Live Google AdSense Tag -->
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-7804162911169489"
+             data-ad-slot="1234567890"></ins>
+        <!-- Fallback preview/sponsor box -->
+        <div class="cyber-ad-placeholder">
+          <div class="cyber-ad-title"><i class="fa-solid fa-shield-halved"></i> Enterprise Application Security & Threat Intel</div>
+          <div class="cyber-ad-desc">Verified Google AdSense Publisher Partner · ID: <code>ca-pub-7804162911169489</code></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-bar">
+      <button class="tab-btn active" onclick="switchTab('code')">
+        <i class="fa-solid fa-code"></i> Code Scanner
+      </button>
+      <button class="tab-btn ai-tab-btn" onclick="switchTab('ai')">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> 🤖 AI Security Co-Pilot
+      </button>
+      <button class="tab-btn" onclick="switchTab('file')">
+        <i class="fa-solid fa-folder-open"></i> File & ZIP Upload
+      </button>
+      <button class="tab-btn" onclick="switchTab('http')">
+        <i class="fa-solid fa-network-wired"></i> HTTP / API Inspector
+      </button>
+      <button class="tab-btn" onclick="switchTab('cve')">
+        <i class="fa-solid fa-magnifying-glass"></i> CVE Intelligence DB
+      </button>
+    </div>
+
+    <!-- TAB 1: Code Scanner -->
+    <section id="tab-code" class="tab-content active">
+      <div class="editor-header">
+        <div class="editor-controls">
+          <label><i class="fa-solid fa-terminal"></i> Target Language:</label>
+          <select id="codeLangSelect" class="cyber-select">
+            <option value="auto">⚡ Auto Detect</option>
+            <option value="python">Python (.py)</option>
+            <option value="js">JavaScript / TypeScript (.js, .ts)</option>
+            <option value="php">PHP (.php)</option>
+            <option value="html">HTML (.html)</option>
+            <option value="java">Java (.java)</option>
+            <option value="c_cpp">C / C++ (.c, .cpp)</option>
+            <option value="go">Go (.go)</option>
+            <option value="solidity">Solidity Smart Contract (.sol)</option>
+            <option value="bash">Bash / Shell (.sh)</option>
+          </select>
+        </div>
+        <div class="preset-buttons">
+          <span class="preset-label">Test Samples:</span>
+          <button class="preset-btn" onclick="loadSample('python_pickle')">Python Deserialization</button>
+          <button class="preset-btn" onclick="loadSample('js_xss')">JS DOM XSS</button>
+          <button class="preset-btn" onclick="loadSample('php_sqli')">PHP SQLi</button>
+          <button class="preset-btn" onclick="loadSample('solidity_reentrancy')">Solidity Reentrancy</button>
+          <button class="preset-btn" onclick="loadSample('java_jndi')">Java Log4j / JNDI</button>
+          <button class="preset-btn" onclick="loadSample('c_overflow')">C Buffer Overflow</button>
+        </div>
+      </div>
+
+      <div class="editor-container">
+        <textarea id="codeInput" class="cyber-textarea" placeholder="// Paste your source code here or load one of the vulnerable sample presets above..."></textarea>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-options">
+          <label class="cyber-checkbox">
+            <input type="checkbox" id="codeAiToggle" checked>
+            <span class="checkmark"></span>
+            🤖 Run Deep AI Analysis (Gemini 2.5 Flash Exploit PoC & Secure Patch)
+          </label>
+        </div>
+        <div class="action-buttons">
+          <button class="cyber-btn secondary" onclick="clearCode()"><i class="fa-solid fa-trash-can"></i> Clear</button>
+          <button class="cyber-btn primary" id="btnScanCode" onclick="runCodeScan()">
+            <i class="fa-solid fa-crosshairs"></i> Hunt Vulnerabilities
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: AI Security Co-Pilot -->
+    <section id="tab-ai" class="tab-content">
+      <div class="ai-hub-header">
+        <div class="ai-hub-intro">
+          <h2><i class="fa-solid fa-brain" style="color: var(--accent-purple);"></i> AI Security Co-Pilot & Exploit Intelligence</h2>
+          <p class="ai-hub-desc">Powered by Google Gemini 2.5 Flash. Generate weaponized exploit Proof-of-Concepts (PoC), production-grade secure patches, and full architectural threat models.</p>
+        </div>
+        <div class="ai-hub-actions" style="display: flex; gap: 8px;">
+          <button class="cyber-btn secondary small" onclick="importFromCodeScanner()"><i class="fa-solid fa-arrow-down"></i> Import Code from Scanner</button>
+          <button class="cyber-btn outline small" onclick="openKeyModal()"><i class="fa-solid fa-key"></i> AI Key Settings</button>
+        </div>
+      </div>
+
+      <div class="ai-controls-bar">
+        <div class="ai-mode-selector">
+          <label class="mode-radio">
+            <input type="radio" name="aiMode" value="exploit" checked>
+            <span class="mode-pill"><i class="fa-solid fa-skull-crossbones"></i> 1. Exploit PoC & Attack Chain</span>
+          </label>
+          <label class="mode-radio">
+            <input type="radio" name="aiMode" value="patch">
+            <span class="mode-pill"><i class="fa-solid fa-shield-halved"></i> 2. Auto-Fix & Secure Patch</span>
+          </label>
+          <label class="mode-radio">
+            <input type="radio" name="aiMode" value="audit">
+            <span class="mode-pill"><i class="fa-solid fa-magnifying-glass-chart"></i> 3. Full Deep Audit & Threat Model</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="editor-header">
+        <div class="editor-controls">
+          <label><i class="fa-solid fa-code"></i> Target Code for AI Analysis:</label>
+          <select id="aiLangSelect" class="cyber-select">
+            <option value="python">Python</option>
+            <option value="js">JavaScript / TypeScript</option>
+            <option value="php">PHP</option>
+            <option value="html">HTML</option>
+            <option value="java">Java</option>
+            <option value="c_cpp">C / C++</option>
+            <option value="go">Go</option>
+            <option value="solidity">Solidity</option>
+            <option value="bash">Bash / Shell</option>
+          </select>
+        </div>
+        <div class="preset-buttons">
+          <span class="preset-label">Quick Load:</span>
+          <button class="preset-btn" onclick="loadAiSample('sqli')">SQL Injection</button>
+          <button class="preset-btn" onclick="loadAiSample('rce')">Command Injection</button>
+          <button class="preset-btn" onclick="loadAiSample('reentrancy')">Smart Contract Reentrancy</button>
+        </div>
+      </div>
+
+      <div class="editor-container">
+        <textarea id="aiCodeInput" class="cyber-textarea" style="min-height: 220px;" placeholder="// Paste vulnerable code snippet here, or click 'Import Code from Scanner' above..."></textarea>
+      </div>
+
+      <div class="action-bar" style="margin-top: 14px;">
+        <div class="action-options">
+          <span style="font-size: 0.82rem; color: var(--text-dim);"><i class="fa-solid fa-bolt" style="color: var(--accent-yellow);"></i> Powered by Google Gemini 2.5 Flash · Free & Unlimited</span>
+        </div>
+        <div class="action-buttons">
+          <button class="cyber-btn primary" id="btnRunAiHub" onclick="runAiHubAnalysis()">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Run AI Security Analysis
+          </button>
+        </div>
+      </div>
+
+      <!-- AI Result Box -->
+      <div id="aiHubResultContainer" class="ai-assessment-card" style="display: none; margin-top: 24px;">
+        <div class="ai-card-header">
+          <div class="ai-badge">
+            <i class="fa-solid fa-robot"></i>
+            <span id="aiHubTitle">Gemini 2.5 Flash Security Intelligence</span>
+          </div>
+          <div style="display: flex; gap: 8px;">
+            <button class="cyber-btn small outline" onclick="copyAiOutput()"><i class="fa-solid fa-copy"></i> Copy Output</button>
+          </div>
+        </div>
+        <div id="aiHubOutput" class="ai-card-body markdown-content"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: File & ZIP Upload -->
+    <section id="tab-file" class="tab-content">
+      <div class="dropzone-card" id="dropzone">
+        <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+        <h3>Drag & Drop Source File or Project ZIP Archive</h3>
+        <p class="drop-hint">Supports single source files (.py, .js, .php, .html, .java, .cpp, .go, .sol, .sh, .http) or full project .zip archives</p>
+        <input type="file" id="fileUploadInput" style="display:none" onchange="handleFileChosen(this.files)">
+        <button class="cyber-btn secondary" onclick="document.getElementById('fileUploadInput').click()">
+          <i class="fa-solid fa-file-code"></i> Browse Files
+        </button>
+        <div id="chosenFileName" class="chosen-file-display"></div>
+      </div>
+
+      <div class="action-bar" style="margin-top: 20px;">
+        <div class="action-options">
+          <label class="cyber-checkbox">
+            <input type="checkbox" id="fileAiToggle" checked>
+            <span class="checkmark"></span>
+            🤖 Run Deep AI Analysis for findings
+          </label>
+        </div>
+        <div class="action-buttons">
+          <button class="cyber-btn primary" id="btnUploadScan" onclick="runFileUploadScan()">
+            <i class="fa-solid fa-shield-halved"></i> Scan Uploaded File / Project
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: HTTP Inspector -->
+    <section id="tab-http" class="tab-content">
+      <div class="editor-header">
+        <div class="editor-controls">
+          <label><i class="fa-solid fa-globe"></i> Raw HTTP Request Stream:</label>
+        </div>
+        <div class="preset-buttons">
+          <span class="preset-label">Test Samples:</span>
+          <button class="preset-btn" onclick="loadHttpSample('sqli')">SQL Injection Request</button>
+          <button class="preset-btn" onclick="loadHttpSample('xss')">XSS Query Request</button>
+          <button class="preset-btn" onclick="loadHttpSample('traversal')">Path Traversal Request</button>
+          <button class="preset-btn" onclick="loadHttpSample('headers')">Missing Security Headers</button>
+        </div>
+      </div>
+
+      <div class="editor-container">
+        <textarea id="httpInput" class="cyber-textarea" placeholder="POST /api/v1/user/login HTTP/1.1&#10;Host: vulnerable-app.internal&#10;User-Agent: Mozilla/5.0..."></textarea>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-options">
+          <label class="cyber-checkbox">
+            <input type="checkbox" id="httpAiToggle" checked>
+            <span class="checkmark"></span>
+            🤖 Run Deep AI Penetration Testing Analysis
+          </label>
+        </div>
+        <div class="action-buttons">
+          <button class="cyber-btn primary" id="btnScanHttp" onclick="runHttpScan()">
+            <i class="fa-solid fa-satellite-dish"></i> Inspect HTTP Request
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CVE Search -->
+    <section id="tab-cve" class="tab-content">
+      <div class="search-header">
+        <div class="search-box">
+          <i class="fa-solid fa-magnifying-glass search-icon"></i>
+          <input type="text" id="cveSearchInput" class="cyber-input" placeholder="Search by CWE (e.g. CWE-89, CWE-79) or keyword (e.g. injection, rce, deserialization)..." onkeyup="if(event.key === 'Enter') runCveSearch()">
+          <button class="cyber-btn primary" onclick="runCveSearch()">Search CVE DB</button>
+        </div>
+        <div class="search-chips">
+          <span>Quick Lookups:</span>
+          <span class="chip" onclick="searchFor('CWE-89')">CWE-89 (SQL Injection)</span>
+          <span class="chip" onclick="searchFor('CWE-79')">CWE-79 (XSS)</span>
+          <span class="chip" onclick="searchFor('CWE-502')">CWE-502 (Deserialization)</span>
+          <span class="chip" onclick="searchFor('CWE-78')">CWE-78 (OS Command)</span>
+          <span class="chip" onclick="searchFor('CWE-918')">CWE-918 (SSRF)</span>
+        </div>
+      </div>
+
+      <div id="cveSearchResults" class="cve-results-list"></div>
+    </section>
+
+    <!-- LOADING SPINNER -->
+    <div id="loadingIndicator" class="loading-container" style="display: none;">
+      <div class="cyber-spinner"></div>
+      <div class="loading-text" id="loadingText">Hunting security vulnerabilities across AST & heuristics...</div>
+    </div>
+
+    <!-- SCAN RESULTS SECTION -->
+    <section id="resultsSection" class="results-section" style="display: none;">
+      <div class="results-header">
+        <div class="results-title-group">
+          <h2><i class="fa-solid fa-flag-checkered"></i> Security Assessment Results</h2>
+          <div id="resultsSummaryBadges" class="summary-badges"></div>
+        </div>
+        <div class="export-actions">
+          <button class="cyber-btn small primary" onclick="triggerFullAiReport()"><i class="fa-solid fa-wand-magic-sparkles"></i> 🤖 AI Deep Security Audit</button>
+          <button class="cyber-btn small outline" onclick="exportReport('json')"><i class="fa-solid fa-file-code"></i> JSON</button>
+          <button class="cyber-btn small outline" onclick="exportReport('md')"><i class="fa-solid fa-file-lines"></i> Markdown</button>
+          <button class="cyber-btn small outline" onclick="window.print()"><i class="fa-solid fa-print"></i> Print / PDF</button>
+        </div>
+      </div>
+
+      <!-- Severity Filter Buttons -->
+      <div class="filter-bar">
+        <span class="filter-label">Filter Findings:</span>
+        <button class="filter-chip active" onclick="filterFindings('ALL')">All Findings (<span id="countAll">0</span>)</button>
+        <button class="filter-chip error" onclick="filterFindings('ERROR')">🔴 Critical / Errors (<span id="countError">0</span>)</button>
+        <button class="filter-chip warning" onclick="filterFindings('WARNING')">🟡 Warnings (<span id="countWarning">0</span>)</button>
+        <button class="filter-chip info" onclick="filterFindings('INFO')">🔵 Informational (<span id="countInfo">0</span>)</button>
+      </div>
+
+      <!-- Findings List -->
+      <div id="findingsContainer" class="findings-container"></div>
+
+      <!-- AI Deep Security Assessment Card -->
+      <div id="aiAssessmentCard" class="ai-assessment-card" style="display: none;">
+        <div class="ai-card-header">
+          <div class="ai-badge">
+            <i class="fa-solid fa-robot"></i>
+            <span id="aiModelBadge">AI Security Co-Pilot Analysis (Gemini 2.5 Flash)</span>
+          </div>
+          <span class="ai-subtitle">Automated Exploit Proof-of-Concept & Secure Remediation Patch</span>
+        </div>
+        <div id="aiAnalysisBody" class="ai-card-body markdown-content"></div>
+      </div>
+    </section>
+
+    <!-- Google Ads / Sponsored Partner Banner (Bottom) -->
+    <aside class="cyber-ad-banner" aria-label="Sponsored Partner Space" style="margin-top: 32px;">
+      <div class="cyber-ad-label"><i class="fa-solid fa-rectangle-ad"></i> Sponsored Partner · Developer & Security Tools</div>
+      <div class="cyber-ad-box">
+        <ins class="adsbygoogle"
+             style="display:block; text-align:center;"
+             data-ad-layout="in-article"
+             data-ad-format="fluid"
+             data-ad-client="ca-pub-7804162911169489"
+             data-ad-slot="9876543210"></ins>
+        <div class="cyber-ad-placeholder">
+          <div class="cyber-ad-title"><i class="fa-solid fa-cloud-arrow-up"></i> High-Speed Automated DevOps & SAST Pipelines</div>
+          <div class="cyber-ad-desc">Explore next-gen cloud security and static vulnerability scanning infrastructure.</div>
+        </div>
+      </div>
+    </aside>
+
+    </div> <!-- End #dashboardView -->
+  </main>
+
+  <!-- AUTHENTICATION MODAL (LOGIN / REGISTER) -->
+  <div id="authModal" class="cyber-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeAuthModal()"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-shield-halved" style="color: var(--accent-blue);"></i> Security Researcher Login</h3>
+        <button class="modal-close" onclick="closeAuthModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Auth status alert -->
+        <div id="authAlert" class="auth-alert"></div>
+
+        <!-- Social Single Sign-On (Google, GitHub, Microsoft) -->
+        <div class="social-auth-grid">
+          <button class="social-auth-btn google" onclick="handleSocialAuth('google')">
+            <i class="fa-brands fa-google" style="color: #4285f4; font-size: 1.1rem;"></i> Continue with Google
+          </button>
+          <button class="social-auth-btn github" onclick="handleSocialAuth('github')">
+            <i class="fa-brands fa-github" style="font-size: 1.15rem;"></i> Continue with GitHub
+          </button>
+          <button class="social-auth-btn microsoft" onclick="handleSocialAuth('microsoft')">
+            <i class="fa-brands fa-microsoft" style="color: #00a4ef; font-size: 1.05rem;"></i> Continue with Microsoft
+          </button>
+        </div>
+
+        <div class="auth-divider">or with email</div>
+
+        <!-- Auth Tabs (Sign In vs Register) -->
+        <div class="auth-tabs">
+          <button class="auth-tab-btn active" id="tabSignInBtn" onclick="switchAuthMode('signin')">Sign In</button>
+          <button class="auth-tab-btn" id="tabSignUpBtn" onclick="switchAuthMode('signup')">Create Account</button>
+        </div>
+
+        <!-- Email & Password Form -->
+        <form id="emailAuthForm" onsubmit="handleEmailAuth(event)">
+          <div style="margin-bottom: 12px;">
+            <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-main); display: block; margin-bottom: 5px;">Email Address</label>
+            <input type="email" id="authEmailInput" class="cyber-input" style="width: 100%;" placeholder="researcher@example.com" required autocomplete="email">
+          </div>
+          <div style="margin-bottom: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px;">
+              <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-main);">Password</label>
+              <a href="#" id="authForgotLink" onclick="handleForgotPassword(event)" style="font-size: 0.75rem; color: var(--accent-blue); text-decoration: none;">Forgot password?</a>
+            </div>
+            <input type="password" id="authPasswordInput" class="cyber-input" style="width: 100%;" placeholder="••••••••••••" required autocomplete="current-password">
+          </div>
+
+          <button type="submit" class="cyber-btn primary" id="authSubmitBtn" style="width: 100%; margin-bottom: 12px; justify-content: center;">
+            <i class="fa-solid fa-arrow-right-to-bracket"></i> Sign In to Account
+          </button>
+        </form>
+
+        <button class="social-auth-btn guest" onclick="handleGuestAuth()" title="Browse anonymously without an account">
+          <i class="fa-solid fa-user-secret"></i> Continue as Guest / Anonymous
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER PROFILE MODAL -->
+  <div id="profileModal" class="cyber-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeProfileModal()"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-id-badge" style="color: var(--accent-blue);"></i> Security Researcher Profile</h3>
+        <button class="modal-close" onclick="closeProfileModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 20px; padding: 12px; background: var(--bg-tertiary); border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+          <img id="profileModalAvatar" class="user-avatar-img" src="" alt="Avatar" style="width: 52px; height: 52px; display: none;">
+          <div id="profileModalAvatarFallback" class="user-avatar-fallback" style="width: 52px; height: 52px; font-size: 1.5rem;">
+            <i class="fa-solid fa-user-shield"></i>
+          </div>
+          <div style="overflow: hidden;">
+            <div id="profileModalName" style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Security Researcher</div>
+            <div id="profileModalEmail" style="font-size: 0.85rem; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">researcher@cvehunter.ai</div>
+            <div id="profileModalProvider" style="font-size: 0.75rem; color: var(--accent-blue); margin-top: 4px;"><i class="fa-solid fa-fingerprint"></i> Authenticated via Google</div>
+          </div>
+        </div>
+
+        <div style="background: rgba(11, 17, 30, 0.7); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 20px; font-size: 0.82rem;">
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span style="color: var(--text-dim);">Account UID:</span>
+            <span id="profileModalUid" style="font-family: var(--font-mono); color: var(--text-muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis;">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+            <span style="color: var(--text-dim);">Created At:</span>
+            <span id="profileModalCreated" style="color: var(--text-muted);">-</span>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span style="color: var(--text-dim);">Last Sign In:</span>
+            <span id="profileModalLastLogin" style="color: var(--text-muted);">-</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 14px;">
+        <button class="cyber-btn danger small" onclick="openDeleteAccountModal()">
+          <i class="fa-solid fa-user-xmark"></i> Delete Account
+        </button>
+        <div style="display: flex; gap: 8px;">
+          <button class="cyber-btn secondary small" onclick="closeProfileModal()">Close</button>
+          <button class="cyber-btn outline small" onclick="handleLogout()">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i> Log Out
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELETE ACCOUNT CONFIRMATION MODAL -->
+  <div id="deleteAccountModal" class="cyber-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeDeleteAccountModal()"></div>
+    <div class="modal-dialog" style="border-color: rgba(239, 68, 68, 0.5); box-shadow: 0 0 35px rgba(239, 68, 68, 0.25);">
+      <div class="modal-header">
+        <h3 style="color: var(--accent-red);"><i class="fa-solid fa-triangle-exclamation"></i> Delete Account</h3>
+        <button class="modal-close" onclick="closeDeleteAccountModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.9rem; color: var(--text-main); margin-bottom: 12px; font-weight: 600;">
+          Are you sure you want to delete your account?
+        </p>
+        <p style="font-size: 0.82rem; color: var(--text-muted); margin-bottom: 16px; line-height: 1.4;">
+          This will permanently delete your authentication record and remove all stored sessions. This action <strong>cannot be undone</strong>.
+        </p>
+        <label style="font-size: 0.8rem; font-weight: 600; color: var(--text-dim); display: block; margin-bottom: 6px;">
+          Type <span style="color: var(--accent-red); font-family: var(--font-mono);">DELETE</span> to confirm:
+        </label>
+        <input type="text" id="deleteConfirmInput" class="cyber-input" style="width: 100%; margin-bottom: 14px;" placeholder="DELETE" oninput="checkDeleteConfirmation()">
+        <div id="deleteErrorAlert" class="auth-alert error" style="display: none;"></div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid var(--border-color); padding-top: 14px;">
+        <button class="cyber-btn secondary small" onclick="closeDeleteAccountModal()">Cancel</button>
+        <button class="cyber-btn danger small" id="confirmDeleteBtn" onclick="confirmDeleteAccount()" disabled style="opacity: 0.5; cursor: not-allowed;">
+          <i class="fa-solid fa-trash-can"></i> Permanently Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI KEY SETTINGS MODAL -->
+  <div id="aiKeyModal" class="cyber-modal" style="display: none;">
+    <div class="modal-backdrop" onclick="closeKeyModal()"></div>
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3><i class="fa-solid fa-key" style="color: var(--accent-purple);"></i> AI Security Co-Pilot Settings</h3>
+        <button class="modal-close" onclick="closeKeyModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">
+          CVEHunterAI is configured with <strong>Google Gemini 2.5 Flash</strong>. You can enter your own free Google Gemini API key below (stored privately in your browser's localStorage).
+        </p>
+        <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); display: block; margin-bottom: 6px;">
+          Google Gemini API Key:
+        </label>
+        <input type="password" id="customApiKeyInput" class="cyber-input" style="width: 100%; margin-bottom: 10px;" placeholder="AIzaSy...">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 8px;">
+          <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: var(--accent-blue); font-size: 0.8rem; text-decoration: none;">
+            <i class="fa-solid fa-arrow-up-right-from-square"></i> Get free Gemini API key (no credit card)
+          </a>
+          <button class="preset-btn" onclick="resetDefaultKey()">Use Built-in Default Key</button>
+        </div>
+      </div>
+      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
+        <button class="cyber-btn secondary small" onclick="closeKeyModal()">Close</button>
+        <button class="cyber-btn primary small" onclick="saveCustomKey()">Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="cyber-footer">
+    <div>CVEHunterAI Live Platform · Hosted on Firebase Cloud Global CDN</div>
+    <div>Supports OWASP Top 10 · SANS Top 25 · MITRE CWE · Real-time NVD CVE Scoring</div>
+  </footer>
+
+  <script src="/app.js?v=3.2.0"></script>
+</body>
+</html>

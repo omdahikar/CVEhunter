@@ -37,6 +37,16 @@ function setBranding(){
             document.documentElement.setAttribute('theme', 'gl');
         }
     }
+    else if ($.inArray(window.location.hostname, sites2K) === -1 && window.location.hostname.indexOf('bal') >= 0){
+        //BAL
+        $('.header-image').children('img').attr('src', 'img/bal-logo.png');
+        if(document.documentElement.hasAttribute('theme')){
+            document.documentElement.removeAttribute('theme');
+        }
+        else{
+            document.documentElement.setAttribute('theme', 'bal');
+        }
+    }
     else {
         //Default - NBA
         document.documentElement.removeAttribute('theme');
@@ -100,6 +110,10 @@ $(".login-form").validate({
         });
     }
 });
+
+if (window.location.href.indexOf("mobilefeeddocs.nba.com") > -1){
+    $('.contact-text').css({"display":"block"});
+}
 
 $.urlParam = function(name){
 	var results = new RegExp('[\?&]' + name + '=([^&#]*)').exec(window.location.href);

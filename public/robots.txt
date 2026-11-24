@@ -1,0 +1,7 @@
+# robots.txt for CVEHunterAI — https://cvehunterai-app.web.app
+User-agent: *
+Allow: /
+
+# Host & Sitemap definition
+Host: https://cvehunterai-app.web.app
+Sitemap: https://cvehunterai-app.web.app/sitemap.xml

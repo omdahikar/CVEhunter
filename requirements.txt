@@ -1,6 +1,15 @@
-# In requirements.txt
+# CVEHunterAI — Dependencies
 python-dotenv
-openai
+openai>=1.0.0
 termcolor
 semgrep
 google-generativeai
+rich>=13.0.0
+fastapi>=0.100.0
+uvicorn[standard]>=0.20.0
+python-multipart>=0.0.6
+
+# Dev/Testing
+pytest
+flake8
+mypy

@@ -1,58 +1,181 @@
-# In semgrep_rules/simple_rules.yml
+# CVEHunterAI — Custom Semgrep Rules
+# These rules supplement the Semgrep community rulesets.
 rules:
+
+  # ════════════════════════════════════════
+  # PHP RULES
+  # ════════════════════════════════════════
+
   - id: php-eval-rce
     patterns:
       - pattern-either:
           - pattern: eval($X)
           - pattern: assert($X)
-    message: "eval/assert with user-controlled input can lead to remote code execution"
+    message: "eval() / assert() with user-controlled input leads to Remote Code Execution (RCE)."
     languages: [php]
     severity: ERROR
+    metadata:
+      cwe: "CWE-94"
+      owasp: "A03:2021 - Injection"
 
-  # --- CORRECTED PHP SQL INJECTION RULE ---
-  - id: php-sqli
+  - id: php-sqli-concat
     patterns:
       - pattern: mysqli_query($CONN, $Q)
       - pattern-inside: |
           $Q = "..." . $INPUT;
           ...
-    message: "Potential SQL injection: building SQL queries from user input by concatenating strings."
+    message: "SQL Injection: building queries by concatenating user input is vulnerable."
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-89"
+
+  - id: php-object-injection
+    pattern: unserialize($_REQUEST[$X])
+    message: "unserialize() on $_REQUEST data enables PHP Object Injection — potentially RCE."
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+
+  - id: php-md5-password
+    patterns:
+      - pattern: md5($PASSWORD)
+    message: "MD5 is not a secure password hashing algorithm — use password_hash() instead."
     languages: [php]
     severity: WARNING
+    metadata:
+      cwe: "CWE-327"
+
+  - id: php-ssrf
+    pattern: file_get_contents($_GET[$X])
+    message: "file_get_contents() with user-controlled URL — Server-Side Request Forgery (SSRF)."
+    languages: [php]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-918"
+
+  # ════════════════════════════════════════
+  # JAVASCRIPT RULES
+  # ════════════════════════════════════════
 
   - id: js-innerhtml-xss
     pattern: $EL.innerHTML = $X
-    message: "Assigning to innerHTML may cause XSS when $X contains untrusted input"
+    message: "Assigning to innerHTML with untrusted input enables DOM-based XSS."
     languages: [javascript]
-    severity: WARNING
+    severity: ERROR
+    metadata:
+      cwe: "CWE-79"
+      owasp: "A03:2021 - Injection"
 
   - id: js-eval
     patterns:
       - pattern-either:
-        - pattern: eval($X)
-        - pattern: new Function($X)
-    message: "eval/new Function usage can allow code injection"
+          - pattern: eval($X)
+          - pattern: new Function($X)
+    message: "eval() / new Function() with user input allows JavaScript code injection."
     languages: [javascript]
     severity: ERROR
+    metadata:
+      cwe: "CWE-94"
+
+  - id: js-document-write
+    pattern: document.write($X)
+    message: "document.write() with dynamic content can execute injected scripts (XSS)."
+    languages: [javascript]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-79"
+
+  - id: js-localstorage-token
+    patterns:
+      - pattern-either:
+          - pattern: localStorage.setItem("token", $V)
+          - pattern: localStorage.setItem("jwt", $V)
+          - pattern: localStorage.setItem("auth", $V)
+    message: "Storing auth tokens in localStorage exposes them to XSS attacks."
+    languages: [javascript]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-312"
+
+  # ════════════════════════════════════════
+  # PYTHON RULES
+  # ════════════════════════════════════════
 
   - id: python-pickle
     pattern: pickle.load($X)
-    message: "pickle.load on untrusted data can lead to remote code execution"
+    message: "pickle.load() on untrusted data leads to Remote Code Execution (RCE)."
     languages: [python]
     severity: ERROR
+    metadata:
+      cwe: "CWE-502"
 
   - id: python-yaml-load
     pattern: yaml.load($X)
-    message: "yaml.load can execute arbitrary constructors; use safe_load()"
+    message: "yaml.load() can execute arbitrary Python constructors — use yaml.safe_load()."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+
+  - id: python-os-system
+    pattern: os.system($X)
+    message: "os.system() with user-controlled input enables command injection."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+
+  - id: python-subprocess-shell-true
+    patterns:
+      - pattern: subprocess.run($X, ..., shell=True, ...)
+      - pattern: subprocess.Popen($X, ..., shell=True, ...)
+      - pattern: subprocess.call($X, ..., shell=True, ...)
+    message: "subprocess called with shell=True — vulnerable to shell injection."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-78"
+
+  - id: python-hashlib-md5
+    pattern: hashlib.md5($X)
+    message: "MD5 is cryptographically broken. Use SHA-256 or stronger for integrity. Use bcrypt/argon2 for passwords."
     languages: [python]
     severity: WARNING
+    metadata:
+      cwe: "CWE-327"
 
-  - id: html-javascript-in-href
+  - id: python-weak-random
+    patterns:
+      - pattern-either:
+          - pattern: random.random()
+          - pattern: random.randint($A, $B)
+          - pattern: random.choice($X)
+    message: "Python random module is not cryptographically secure. Use secrets module for security-sensitive randomness."
+    languages: [python]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-338"
+
+  # ════════════════════════════════════════
+  # HTML RULES
+  # ════════════════════════════════════════
+
+  - id: html-javascript-href
     patterns:
       - pattern: <a href="javascript:...">
-    message: "A `javascript:` URI was found in an anchor tag href attribute. This is a common vector for Cross-Site Scripting (XSS)."
+    message: "'javascript:' URI in a href attribute is a common XSS vector."
+    languages: [html]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-79"
+
+  - id: html-target-blank
+    patterns:
+      - pattern: <a target="_blank" ...>
+    message: "target='_blank' without rel='noopener noreferrer' enables reverse tabnapping."
     languages: [html]
     severity: WARNING
-  
-  # I removed the Java rule for now as we don't have a Java parser set up,
-  # but you can add it back later if you expand the tool.
+    metadata:
+      cwe: "CWE-1022"

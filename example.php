@@ -1,11 +1,9 @@
-<?php
-// In example.php
+require('../../../../utility/utility.php');
 
-$conn = mysqli_connect("db", "user", "password", "database");
-$id = $_GET['id'];
 
-// This line has a clear SQL Injection vulnerability (CWE-89)
-$query = "SELECT * FROM products WHERE id = " . $id;
 
-$result = mysqli_query($conn, $query);
-?>
+$email=get_safe_value($con,$_POST['email']);
+$password=password_hash($pass, PASSWORD_DEFAULT);
+
+mysqli_query($con,"insert into sellers (password,mobile,email,status,is_new) values ('$password','$mobile','$email','1','1')");
+echo 1;

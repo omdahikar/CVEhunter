@@ -12,6 +12,12 @@ venv/
 # Environment variables
 .env
 
+# Firebase
+.firebase/
+firebase-debug.log*
+accounts.json
+users*.json
+
 # OS files
 .DS_Store
 Thumbs.db
