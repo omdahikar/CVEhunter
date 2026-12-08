@@ -64,15 +64,16 @@
   <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   
-  <!-- Markdown Parser -->
+  <!-- Markdown Parser & ZIP Extractor -->
   <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 
   <!-- Firebase v10 Compat App & Auth SDKs -->
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 
   <!-- App Stylesheet -->
-  <link rel="stylesheet" href="/static/style.css?v=3.2.0">
+  <link rel="stylesheet" href="/static/style.css?v=3.3.1">
 </head>
 <body>
 
@@ -275,8 +276,8 @@
       <div class="metric-card">
         <div class="metric-icon blue"><i class="fa-solid fa-code"></i></div>
         <div class="metric-info">
-          <div class="metric-val" id="metricLanguages">9 Languages</div>
-          <div class="metric-label">Python · JS · PHP · HTML · Java · C/C++ · Go · Sol · Bash</div>
+          <div class="metric-val" id="metricLanguages">25+ Languages</div>
+          <div class="metric-label">Python · JS/TS · Rust · C# · Java · Go · C++ · PHP · Sol · IaC</div>
         </div>
       </div>
       <div class="metric-card">
@@ -287,17 +288,17 @@
         </div>
       </div>
       <div class="metric-card">
-        <div class="metric-icon yellow"><i class="fa-solid fa-triangle-exclamation"></i></div>
+        <div class="metric-icon yellow"><i class="fa-solid fa-gauge-high"></i></div>
         <div class="metric-info">
-          <div class="metric-val" id="metricCwes">0</div>
-          <div class="metric-label">CWE Categories Flagged</div>
+          <div class="metric-val" id="metricPostureScore">-- / A+</div>
+          <div class="metric-label">Security Posture Score · <span id="metricCwes">0</span> CWEs</div>
         </div>
       </div>
       <div class="metric-card" onclick="switchTab('ai')" style="cursor: pointer;" title="Open AI Security Co-Pilot">
         <div class="metric-icon green"><i class="fa-solid fa-brain"></i></div>
         <div class="metric-info">
-          <div class="metric-val">🤖 AI Co-Pilot Active</div>
-          <div class="metric-label">Exploit PoC, Patch & Deep Review</div>
+          <div class="metric-val">🤖 Hybrid AI + SCA</div>
+          <div class="metric-label">Zero-Day Hunt, OSV.dev & NVD Live</div>
         </div>
       </div>
     </section>
@@ -330,13 +331,19 @@
         <i class="fa-solid fa-wand-magic-sparkles"></i> 🤖 AI Security Co-Pilot
       </button>
       <button class="tab-btn" onclick="switchTab('file')">
-        <i class="fa-solid fa-folder-open"></i> File & ZIP Upload
+        <i class="fa-solid fa-folder-open"></i> Project / ZIP Scanner
+      </button>
+      <button class="tab-btn" onclick="switchTab('deps')">
+        <i class="fa-solid fa-cubes"></i> Dependencies / SCA
       </button>
       <button class="tab-btn" onclick="switchTab('http')">
         <i class="fa-solid fa-network-wired"></i> HTTP / API Inspector
       </button>
       <button class="tab-btn" onclick="switchTab('cve')">
-        <i class="fa-solid fa-magnifying-glass"></i> CVE Intelligence DB
+        <i class="fa-solid fa-magnifying-glass"></i> Live CVE / NVD DB
+      </button>
+      <button class="tab-btn" onclick="switchTab('history')">
+        <i class="fa-solid fa-clock-rotate-left"></i> Scan History
       </button>
     </div>
 
@@ -346,31 +353,59 @@
         <div class="editor-controls">
           <label><i class="fa-solid fa-terminal"></i> Target Language:</label>
           <select id="codeLangSelect" class="cyber-select">
-            <option value="auto">⚡ Auto Detect</option>
-            <option value="python">Python (.py)</option>
-            <option value="js">JavaScript / TypeScript (.js, .ts)</option>
-            <option value="php">PHP (.php)</option>
-            <option value="html">HTML (.html)</option>
-            <option value="java">Java (.java)</option>
-            <option value="c_cpp">C / C++ (.c, .cpp)</option>
-            <option value="go">Go (.go)</option>
-            <option value="solidity">Solidity Smart Contract (.sol)</option>
-            <option value="bash">Bash / Shell (.sh)</option>
+            <option value="auto">⚡ Auto Detect (All Languages)</option>
+            <optgroup label="Core Application Languages">
+              <option value="python">Python (.py)</option>
+              <option value="js">JavaScript / TypeScript / Next.js (.js, .ts, .tsx)</option>
+              <option value="php">PHP / Laravel (.php)</option>
+              <option value="java">Java / Spring (.java)</option>
+              <option value="csharp">C# / .NET (.cs, .cshtml)</option>
+              <option value="go">Go / Golang (.go)</option>
+              <option value="rust">Rust (.rs)</option>
+              <option value="c_cpp">C / C++ (.c, .cpp, .h)</option>
+              <option value="ruby">Ruby / Rails (.rb, .erb)</option>
+              <option value="html">HTML / Frontend (.html)</option>
+            </optgroup>
+            <optgroup label="Mobile, Web3 & Systems">
+              <option value="solidity">Solidity Smart Contract (.sol)</option>
+              <option value="kotlin">Kotlin / Android (.kt)</option>
+              <option value="swift">Swift / iOS (.swift)</option>
+              <option value="dart">Dart / Flutter (.dart)</option>
+              <option value="scala">Scala (.scala)</option>
+              <option value="elixir">Elixir (.ex, .exs)</option>
+              <option value="powershell">PowerShell (.ps1)</option>
+              <option value="bash">Bash / Shell (.sh)</option>
+              <option value="perl">Perl (.pl)</option>
+              <option value="lua">Lua (.lua)</option>
+              <option value="r">R (.r)</option>
+              <option value="sql">SQL / PL-SQL / T-SQL (.sql)</option>
+            </optgroup>
+            <optgroup label="Cloud, DevOps, API & Supply Chain">
+              <option value="dockerfile">Dockerfile</option>
+              <option value="yaml">Kubernetes / GitHub Actions YAML (.yml)</option>
+              <option value="terraform">Terraform / HCL (.tf)</option>
+              <option value="xml">XML / SVG (.xml, .svg)</option>
+              <option value="graphql">GraphQL (.graphql)</option>
+              <option value="deps">Dependencies (package.json, requirements.txt, pom.xml)</option>
+            </optgroup>
           </select>
         </div>
         <div class="preset-buttons">
-          <span class="preset-label">Test Samples:</span>
-          <button class="preset-btn" onclick="loadSample('python_pickle')">Python Deserialization</button>
-          <button class="preset-btn" onclick="loadSample('js_xss')">JS DOM XSS</button>
+          <span class="preset-label">Samples:</span>
+          <button class="preset-btn" onclick="loadSample('python_pickle')">Python + PyTorch</button>
+          <button class="preset-btn" onclick="loadSample('js_xss')">JS / Next.js</button>
           <button class="preset-btn" onclick="loadSample('php_sqli')">PHP SQLi</button>
-          <button class="preset-btn" onclick="loadSample('solidity_reentrancy')">Solidity Reentrancy</button>
-          <button class="preset-btn" onclick="loadSample('java_jndi')">Java Log4j / JNDI</button>
-          <button class="preset-btn" onclick="loadSample('c_overflow')">C Buffer Overflow</button>
+          <button class="preset-btn" onclick="loadSample('solidity_reentrancy')">Solidity DeFi</button>
+          <button class="preset-btn" onclick="loadSample('java_jndi')">Java Log4j</button>
+          <button class="preset-btn" onclick="loadSample('c_overflow')">C / UAF</button>
+          <button class="preset-btn" onclick="loadSample('rust_unsafe')">Rust Unsafe</button>
+          <button class="preset-btn" onclick="loadSample('csharp_dotnet')">C# .NET</button>
+          <button class="preset-btn" onclick="loadSample('iac_devops')">Docker + CI/CD</button>
         </div>
       </div>
 
       <div class="editor-container">
-        <textarea id="codeInput" class="cyber-textarea" placeholder="// Paste your source code here or load one of the vulnerable sample presets above..."></textarea>
+        <textarea id="codeInput" class="cyber-textarea" placeholder="// Paste ANY language source code here (Python, JS/TS, Rust, C#, Go, Java, C++, Ruby, Solidity, Docker, Terraform, SQL, etc.)..."></textarea>
       </div>
 
       <div class="action-bar">
@@ -378,7 +413,7 @@
           <label class="cyber-checkbox">
             <input type="checkbox" id="codeAiToggle" checked>
             <span class="checkmark"></span>
-            🤖 Run Deep AI Analysis (Gemini 2.5 Flash Exploit PoC & Secure Patch)
+            🤖 Run Hybrid AI Second-Pass (Gemini 2.5 Flash Zero-Day Hunt + Exploit PoC & Patch)
           </label>
         </div>
         <div class="action-buttons">
@@ -395,7 +430,7 @@
       <div class="ai-hub-header">
         <div class="ai-hub-intro">
           <h2><i class="fa-solid fa-brain" style="color: var(--accent-purple);"></i> AI Security Co-Pilot & Exploit Intelligence</h2>
-          <p class="ai-hub-desc">Powered by Google Gemini 2.5 Flash. Generate weaponized exploit Proof-of-Concepts (PoC), production-grade secure patches, and full architectural threat models.</p>
+          <p class="ai-hub-desc">Powered by Google Gemini 2.5 Flash. Generate weaponized exploit Proof-of-Concepts (PoC), production-grade secure patches, zero-day logic audits, and interactive chat.</p>
         </div>
         <div class="ai-hub-actions" style="display: flex; gap: 8px;">
           <button class="cyber-btn secondary small" onclick="importFromCodeScanner()"><i class="fa-solid fa-arrow-down"></i> Import Code from Scanner</button>
@@ -415,41 +450,50 @@
           </label>
           <label class="mode-radio">
             <input type="radio" name="aiMode" value="audit">
-            <span class="mode-pill"><i class="fa-solid fa-magnifying-glass-chart"></i> 3. Full Deep Audit & Threat Model</span>
+            <span class="mode-pill"><i class="fa-solid fa-magnifying-glass-chart"></i> 3. Zero-Day & Threat Model</span>
           </label>
         </div>
       </div>
 
       <div class="editor-header">
         <div class="editor-controls">
-          <label><i class="fa-solid fa-code"></i> Target Code for AI Analysis:</label>
+          <label><i class="fa-solid fa-code"></i> Target Language:</label>
           <select id="aiLangSelect" class="cyber-select">
+            <option value="auto">Auto Detect Any Language</option>
             <option value="python">Python</option>
             <option value="js">JavaScript / TypeScript</option>
             <option value="php">PHP</option>
             <option value="html">HTML</option>
             <option value="java">Java</option>
+            <option value="csharp">C# / .NET</option>
             <option value="c_cpp">C / C++</option>
             <option value="go">Go</option>
+            <option value="rust">Rust</option>
+            <option value="ruby">Ruby</option>
             <option value="solidity">Solidity</option>
-            <option value="bash">Bash / Shell</option>
+            <option value="kotlin">Kotlin</option>
+            <option value="swift">Swift</option>
+            <option value="bash">Bash / PowerShell</option>
+            <option value="sql">SQL</option>
+            <option value="dockerfile">Dockerfile / K8s / Terraform</option>
           </select>
         </div>
         <div class="preset-buttons">
           <span class="preset-label">Quick Load:</span>
           <button class="preset-btn" onclick="loadAiSample('sqli')">SQL Injection</button>
-          <button class="preset-btn" onclick="loadAiSample('rce')">Command Injection</button>
+          <button class="preset-btn" onclick="loadAiSample('rce')">Command / PyTorch RCE</button>
           <button class="preset-btn" onclick="loadAiSample('reentrancy')">Smart Contract Reentrancy</button>
+          <button class="preset-btn" onclick="loadAiSample('rust')">Rust Unsafe Memory</button>
         </div>
       </div>
 
       <div class="editor-container">
-        <textarea id="aiCodeInput" class="cyber-textarea" style="min-height: 220px;" placeholder="// Paste vulnerable code snippet here, or click 'Import Code from Scanner' above..."></textarea>
+        <textarea id="aiCodeInput" class="cyber-textarea" style="min-height: 220px;" placeholder="// Paste vulnerable code snippet here (any language), or click 'Import Code from Scanner' above..."></textarea>
       </div>
 
       <div class="action-bar" style="margin-top: 14px;">
         <div class="action-options">
-          <span style="font-size: 0.82rem; color: var(--text-dim);"><i class="fa-solid fa-bolt" style="color: var(--accent-yellow);"></i> Powered by Google Gemini 2.5 Flash · Free & Unlimited</span>
+          <span style="font-size: 0.82rem; color: var(--text-dim);"><i class="fa-solid fa-bolt" style="color: var(--accent-yellow);"></i> Powered by Google Gemini 2.5 Flash · Multi-Model Fallback</span>
         </div>
         <div class="action-buttons">
           <button class="cyber-btn primary" id="btnRunAiHub" onclick="runAiHubAnalysis()">
@@ -470,18 +514,23 @@
           </div>
         </div>
         <div id="aiHubOutput" class="ai-card-body markdown-content"></div>
+        <!-- Interactive AI Chat Follow-Up -->
+        <div class="ai-chat-followup">
+          <input type="text" id="aiHubFollowupInput" class="cyber-input" placeholder="Ask AI follow-up (e.g. 'Write a unit test for this fix' or 'Explain the attack chain')..." onkeyup="if(event.key==='Enter') sendAiFollowup('aiHub')">
+          <button class="cyber-btn small primary" onclick="sendAiFollowup('aiHub')"><i class="fa-solid fa-paper-plane"></i> Ask AI</button>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 3: File & ZIP Upload -->
+    <!-- TAB 3: Project & ZIP Upload -->
     <section id="tab-file" class="tab-content">
       <div class="dropzone-card" id="dropzone">
         <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
-        <h3>Drag & Drop Source File or Project ZIP Archive</h3>
-        <p class="drop-hint">Supports single source files (.py, .js, .php, .html, .java, .cpp, .go, .sol, .sh, .http) or full project .zip archives</p>
-        <input type="file" id="fileUploadInput" style="display:none" onchange="handleFileChosen(this.files)">
+        <h3>Drag & Drop Multiple Files or Full Project .ZIP Archive</h3>
+        <p class="drop-hint">Client + Cloud scanning for all 25+ languages (.py, .js, .ts, .php, .java, .cs, .rs, .go, .cpp, .rb, .sol, .kt, .swift, Dockerfile, .yml, .tf, .sql, package.json, requirements.txt, .zip)</p>
+        <input type="file" id="fileUploadInput" multiple style="display:none" onchange="handleFileChosen(this.files)">
         <button class="cyber-btn secondary" onclick="document.getElementById('fileUploadInput').click()">
-          <i class="fa-solid fa-file-code"></i> Browse Files
+          <i class="fa-solid fa-file-code"></i> Select Files or ZIP Archive
         </button>
         <div id="chosenFileName" class="chosen-file-display"></div>
       </div>
@@ -489,20 +538,54 @@
       <div class="action-bar" style="margin-top: 20px;">
         <div class="action-options">
           <label class="cyber-checkbox">
-            <input type="checkbox" id="fileAiToggle" checked>
+            <input type="checkbox" id="fileAiToggle">
             <span class="checkmark"></span>
-            🤖 Run Deep AI Analysis for findings
+            🤖 Run Deep AI Summary Audit after project scan
           </label>
         </div>
         <div class="action-buttons">
           <button class="cyber-btn primary" id="btnUploadScan" onclick="runFileUploadScan()">
-            <i class="fa-solid fa-shield-halved"></i> Scan Uploaded File / Project
+            <i class="fa-solid fa-shield-halved"></i> Scan Uploaded Files / ZIP Project
           </button>
         </div>
       </div>
     </section>
 
-    <!-- TAB 4: HTTP Inspector -->
+    <!-- TAB 4: Supply Chain / Dependencies (SCA) -->
+    <section id="tab-deps" class="tab-content">
+      <div class="editor-header">
+        <div class="editor-controls">
+          <label><i class="fa-solid fa-cubes"></i> Dependency Manifest (package.json, requirements.txt, go.mod, pom.xml, Cargo.toml):</label>
+        </div>
+        <div class="preset-buttons">
+          <span class="preset-label">Samples:</span>
+          <button class="preset-btn" onclick="loadDepsSample('npm')">package.json (Next.js / Lodash)</button>
+          <button class="preset-btn" onclick="loadDepsSample('pypi')">requirements.txt (PyTorch / Django)</button>
+          <button class="preset-btn" onclick="loadDepsSample('maven')">pom.xml (Log4Shell / Spring)</button>
+        </div>
+      </div>
+
+      <div class="editor-container">
+        <textarea id="depsInput" class="cyber-textarea" style="min-height: 220px;" placeholder="Paste package.json, requirements.txt, go.mod, pom.xml, Cargo.toml, or composer.json here..."></textarea>
+      </div>
+
+      <div class="action-bar">
+        <div class="action-options">
+          <label class="cyber-checkbox">
+            <input type="checkbox" id="depsOsvLiveToggle" checked>
+            <span class="checkmark"></span>
+            🌐 Query Live OSV.dev Open-Source CVE Database in Real Time
+          </label>
+        </div>
+        <div class="action-buttons">
+          <button class="cyber-btn primary" id="btnScanDeps" onclick="runDepsScan()">
+            <i class="fa-solid fa-shield-virus"></i> Audit Dependencies (SCA)
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: HTTP Inspector -->
     <section id="tab-http" class="tab-content">
       <div class="editor-header">
         <div class="editor-controls">
@@ -510,10 +593,11 @@
         </div>
         <div class="preset-buttons">
           <span class="preset-label">Test Samples:</span>
-          <button class="preset-btn" onclick="loadHttpSample('sqli')">SQL Injection Request</button>
-          <button class="preset-btn" onclick="loadHttpSample('xss')">XSS Query Request</button>
-          <button class="preset-btn" onclick="loadHttpSample('traversal')">Path Traversal Request</button>
-          <button class="preset-btn" onclick="loadHttpSample('headers')">Missing Security Headers</button>
+          <button class="preset-btn" onclick="loadHttpSample('sqli')">SQL Injection</button>
+          <button class="preset-btn" onclick="loadHttpSample('xss')">XSS Payload</button>
+          <button class="preset-btn" onclick="loadHttpSample('traversal')">Path Traversal</button>
+          <button class="preset-btn" onclick="loadHttpSample('nextjs_bypass')">Next.js Bypass + JWT None</button>
+          <button class="preset-btn" onclick="loadHttpSample('headers')">Missing Headers</button>
         </div>
       </div>
 
@@ -537,31 +621,44 @@
       </div>
     </section>
 
-    <!-- TAB 5: CVE Search -->
+    <!-- TAB 6: Live CVE / NVD Search -->
     <section id="tab-cve" class="tab-content">
       <div class="search-header">
         <div class="search-box">
           <i class="fa-solid fa-magnifying-glass search-icon"></i>
-          <input type="text" id="cveSearchInput" class="cyber-input" placeholder="Search by CWE (e.g. CWE-89, CWE-79) or keyword (e.g. injection, rce, deserialization)..." onkeyup="if(event.key === 'Enter') runCveSearch()">
-          <button class="cyber-btn primary" onclick="runCveSearch()">Search CVE DB</button>
+          <input type="text" id="cveSearchInput" class="cyber-input" placeholder="Search ANY CVE (e.g. CVE-2025-29927, CVE-2021-44228, CVE-2014-0160), CWE-89, or keyword..." onkeyup="if(event.key === 'Enter') runCveSearch()">
+          <button class="cyber-btn primary" onclick="runCveSearch()">Search Local + Live NVD</button>
         </div>
         <div class="search-chips">
           <span>Quick Lookups:</span>
-          <span class="chip" onclick="searchFor('CWE-89')">CWE-89 (SQL Injection)</span>
-          <span class="chip" onclick="searchFor('CWE-79')">CWE-79 (XSS)</span>
+          <span class="chip" onclick="searchFor('CVE-2025-29927')">CVE-2025-29927 (Next.js)</span>
+          <span class="chip" onclick="searchFor('CVE-2024-3094')">CVE-2024-3094 (XZ Backdoor)</span>
+          <span class="chip" onclick="searchFor('CVE-2021-44228')">CVE-2021-44228 (Log4Shell)</span>
+          <span class="chip" onclick="searchFor('CVE-2014-0160')">CVE-2014-0160 (Heartbleed)</span>
+          <span class="chip" onclick="searchFor('CWE-89')">CWE-89 (SQLi)</span>
           <span class="chip" onclick="searchFor('CWE-502')">CWE-502 (Deserialization)</span>
-          <span class="chip" onclick="searchFor('CWE-78')">CWE-78 (OS Command)</span>
-          <span class="chip" onclick="searchFor('CWE-918')">CWE-918 (SSRF)</span>
         </div>
       </div>
 
       <div id="cveSearchResults" class="cve-results-list"></div>
     </section>
 
+    <!-- TAB 7: Scan History -->
+    <section id="tab-history" class="tab-content">
+      <div class="results-header" style="margin-bottom: 16px;">
+        <div>
+          <h2><i class="fa-solid fa-clock-rotate-left"></i> Workspace Scan History</h2>
+          <p style="font-size: 0.85rem; color: var(--text-muted);">Recent security assessments saved in your browser workspace</p>
+        </div>
+        <button class="cyber-btn small secondary" onclick="clearScanHistory()"><i class="fa-solid fa-trash"></i> Clear History</button>
+      </div>
+      <div id="scanHistoryList" class="cve-results-list"></div>
+    </section>
+
     <!-- LOADING SPINNER -->
     <div id="loadingIndicator" class="loading-container" style="display: none;">
       <div class="cyber-spinner"></div>
-      <div class="loading-text" id="loadingText">Hunting security vulnerabilities across AST & heuristics...</div>
+      <div class="loading-text" id="loadingText">Hunting security vulnerabilities across AST, Taint & CVE intelligence...</div>
     </div>
 
     <!-- SCAN RESULTS SECTION -->
@@ -573,11 +670,15 @@
         </div>
         <div class="export-actions">
           <button class="cyber-btn small primary" onclick="triggerFullAiReport()"><i class="fa-solid fa-wand-magic-sparkles"></i> 🤖 AI Deep Security Audit</button>
+          <button class="cyber-btn small outline" onclick="exportReport('sarif')" title="Export SARIF 2.1.0 for GitHub Code Scanning"><i class="fa-solid fa-shield-halved"></i> SARIF</button>
           <button class="cyber-btn small outline" onclick="exportReport('json')"><i class="fa-solid fa-file-code"></i> JSON</button>
           <button class="cyber-btn small outline" onclick="exportReport('md')"><i class="fa-solid fa-file-lines"></i> Markdown</button>
           <button class="cyber-btn small outline" onclick="window.print()"><i class="fa-solid fa-print"></i> Print / PDF</button>
         </div>
       </div>
+
+      <!-- Project File Breakdown (for multi-file / ZIP scans) -->
+      <div id="fileBreakdownPanel" class="file-breakdown-panel" style="display: none;"></div>
 
       <!-- Severity Filter Buttons -->
       <div class="filter-bar">
@@ -598,9 +699,13 @@
             <i class="fa-solid fa-robot"></i>
             <span id="aiModelBadge">AI Security Co-Pilot Analysis (Gemini 2.5 Flash)</span>
           </div>
-          <span class="ai-subtitle">Automated Exploit Proof-of-Concept & Secure Remediation Patch</span>
+          <span class="ai-subtitle">Hybrid Zero-Day Hunt, Exploit PoC & Production Remediation</span>
         </div>
         <div id="aiAnalysisBody" class="ai-card-body markdown-content"></div>
+        <div class="ai-chat-followup">
+          <input type="text" id="aiReportFollowupInput" class="cyber-input" placeholder="Ask follow-up question about these findings or request a custom fix..." onkeyup="if(event.key==='Enter') sendAiFollowup('report')">
+          <button class="cyber-btn small primary" onclick="sendAiFollowup('report')"><i class="fa-solid fa-paper-plane"></i> Ask AI</button>
+        </div>
       </div>
     </section>
 
@@ -799,6 +904,7 @@
     <div>Supports OWASP Top 10 · SANS Top 25 · MITRE CWE · Real-time NVD CVE Scoring</div>
   </footer>
 
-  <script src="/static/app.js?v=3.2.0"></script>
+  <script src="/static/sast-engine.js?v=3.3.1"></script>
+  <script src="/static/app.js?v=3.3.1"></script>
 </body>
 </html>

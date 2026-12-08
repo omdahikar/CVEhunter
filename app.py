@@ -16,7 +16,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
 import analyzer
-from src.cve_db_handler import load_cve_database, find_cves_by_cwe, get_cve_stats
+from src.cve_db_handler import (
+    load_cve_database,
+    find_cves_by_cwe,
+    search_cves_keyword,
+    get_cve_stats,
+)
+from src.langs.sca_deps import analyze as analyze_deps
 
 # ── Load environment variables ───────────────────────────────────────────────
 try:
@@ -126,15 +132,19 @@ def _summarize(findings: List[Dict[str, Any]]) -> Dict[str, int]:
 
 
 def _execute_ai(prompt: str) -> Dict[str, Any]:
-    """Invokes Gemini 2.5 Flash or OpenRouter Mistral and returns markdown text."""
+    """Invokes Gemini 2.5 Flash (with 2.0-flash fallback) or OpenRouter Mistral and returns markdown text."""
     if GEMINI_API_KEY and genai:
-        try:
-            genai.configure(api_key=GEMINI_API_KEY)
-            model = genai.GenerativeModel("gemini-2.5-flash")
-            resp = model.generate_content(prompt)
-            return {"success": True, "analysis": resp.text, "model": "Google Gemini 2.5 Flash"}
-        except Exception as e:
-            pass
+        genai.configure(api_key=GEMINI_API_KEY)
+        for model_name, label in [
+            ("gemini-2.5-flash", "Google Gemini 2.5 Flash"),
+            ("gemini-2.0-flash", "Google Gemini 2.0 Flash"),
+        ]:
+            try:
+                model = genai.GenerativeModel(model_name)
+                resp = model.generate_content(prompt)
+                return {"success": True, "analysis": resp.text, "model": label}
+            except Exception:
+                continue
 
     if OPENROUTER_API_KEY and OpenAI:
         try:
@@ -194,16 +204,20 @@ def get_stats():
     global cve_db
     stats = get_cve_stats(cve_db) if cve_db else {"total_cves": 0, "unique_cwes": 0}
     return {
-        "version": "2.5.0",
+        "version": "3.0.0",
         "cve_database": stats,
         "supported_languages": [
-            "python", "javascript", "php", "html", "java", "c_cpp", "go", "solidity", "bash"
+            "python", "javascript", "typescript", "php", "html", "java", "c_cpp",
+            "go", "solidity", "bash", "rust", "csharp", "ruby", "kotlin", "swift",
+            "dart", "scala", "powershell", "perl", "lua", "elixir", "r", "sql",
+            "dockerfile", "yaml", "terraform", "xml", "graphql", "deps"
         ],
         "engines": {
-            "sast_heuristics": "Active (120+ specialized patterns)",
+            "sast_heuristics": "Active (25+ languages, AST Taint Tracking, 30+ Secret Signatures)",
             "semgrep": "Active (Custom + Community OWASP Top 10 rules)",
+            "sca_dependencies": "Active (Built-in CVEs + OSV.dev integration)",
             "cve_db": "Active" if cve_db else "Offline",
-            "ai_engine": "Gemini 2.5 Flash & Mistral 7B",
+            "ai_engine": "Gemini 2.5 Flash + Hybrid Zero-Day Second-Pass",
         },
     }
 
@@ -216,6 +230,7 @@ def scan_code(req: CodeScanRequest):
     raw_findings = analyzer.analyze_code(req.code, lang=req.lang)
     enriched = _enrich_findings(raw_findings)
     summary = _summarize(enriched)
+    posture = analyzer.compute_security_score(enriched)
 
     ai_result = None
     if req.run_ai:
@@ -225,9 +240,30 @@ def scan_code(req: CodeScanRequest):
     return {
         "language": req.lang,
         "summary": summary,
+        "posture": posture,
         "findings": enriched,
         "ai_analysis": ai_result,
     }
+
+
+@app.post("/api/scan/deps")
+def scan_dependencies(req: CodeScanRequest):
+    if not req.code.strip():
+        raise HTTPException(status_code=400, detail="Dependency manifest cannot be empty")
+    raw_findings = analyze_deps(req.code)
+    enriched = _enrich_findings(raw_findings)
+    return {
+        "mode": "sca-dependencies",
+        "summary": _summarize(enriched),
+        "posture": analyzer.compute_security_score(enriched),
+        "findings": enriched,
+    }
+
+
+@app.post("/api/export/sarif")
+def export_sarif(req: AiAnalysisRequest):
+    findings = req.findings or []
+    return analyzer.generate_sarif(findings, target=req.lang or "CVEHunterAI-scan")
 
 
 @app.post("/api/scan/http")
@@ -318,37 +354,9 @@ def deep_ai_analysis(req: AiAnalysisRequest):
 
 
 @app.get("/api/cve/search")
-def search_cve(q: str = Query(..., min_length=2, description="Search query: CWE ID (e.g. CWE-89) or keyword")):
+def search_cve(q: str = Query(..., min_length=2, description="Search query: CVE ID, CWE ID (e.g. CWE-89), or keyword")):
     global cve_db
-    if not cve_db:
-        return {"query": q, "results": [], "total": 0}
-
-    q_clean = q.strip().upper()
-    results = []
-
-    # If it's a CWE ID
-    if q_clean.startswith("CWE-") or q_clean.isdigit():
-        cwe_key = q_clean if q_clean.startswith("CWE-") else f"CWE-{q_clean}"
-        results = find_cves_by_cwe(cwe_key, cve_db, limit=20)
-    else:
-        # Keyword search
-        q_lower = q.lower()
-        count = 0
-        for entry in cve_db.values():
-            desc = entry.get("description", "").lower()
-            cve_id = entry.get("id", "").lower()
-            if q_lower in desc or q_lower in cve_id:
-                results.append({
-                    "id": entry.get("id"),
-                    "score": entry.get("score", 0.0),
-                    "severity": entry.get("severity", "UNKNOWN"),
-                    "cwe": entry.get("cwe", []),
-                    "description": entry.get("description", "")[:200] + "...",
-                })
-                count += 1
-                if count >= 20:
-                    break
-
+    results = search_cves_keyword(q, cve_db, limit=25)
     return {"query": q, "results": results, "total": len(results)}
 
 

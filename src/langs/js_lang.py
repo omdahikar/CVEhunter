@@ -1,175 +1,225 @@
 """
-CVEHunterAI — JavaScript / TypeScript Language Vulnerability Analyzer
-Advanced static analysis for common JS/TS security vulnerabilities.
+CVEHunterAI — JavaScript / TypeScript / Node.js / React / Next.js Security Analyzer
+Covers classic DOM XSS & eval as well as modern CVE-2025-29927, NoSQL injection, SSRF,
+child_process RCE, SSTI, Prototype Pollution, JWT bypass, and Mass Assignment.
 """
 from typing import List, Dict
 import re
+from src.langs.common import run_regex_rules
 
 
-def _line_of(code: str, pos: int) -> int:
-    return code[:pos].count('\n') + 1
+JS_RULES = [
+    (
+        r"\binnerHTML\s*=\s*(?![\"\'][\"\'])",
+        "js-innerhtml-xss",
+        "Assignment to innerHTML — if the value includes user input, this enables DOM-based XSS.",
+        "ERROR",
+        "CWE-79",
+        "Use textContent or innerText for plain text. For HTML, use DOMPurify.sanitize(input) before assigning.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"\bouterHTML\s*=\s*",
+        "js-outerhtml-xss",
+        "Assignment to outerHTML can cause DOM-based XSS.",
+        "ERROR",
+        "CWE-79",
+        "Use textContent or a sanitization library like DOMPurify.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"\bdocument\.write\s*\(",
+        "js-document-write-xss",
+        "document.write() with dynamic content can execute injected scripts (XSS).",
+        "ERROR",
+        "CWE-79",
+        "Avoid document.write(). Use DOM manipulation (createElement, appendChild) instead.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"\beval\s*\(|new\s+Function\s*\(",
+        "js-eval-code-injection",
+        "eval() / new Function() with user-controlled input enables JavaScript code injection.",
+        "ERROR",
+        "CWE-94",
+        "Never use eval() or new Function() with user input. Use JSON.parse() for data parsing.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"setTimeout\s*\(\s*[\"']|setInterval\s*\(\s*[\"']",
+        "js-settimeout-string-eval",
+        "setTimeout/setInterval called with a string argument — equivalent to eval().",
+        "WARNING",
+        "CWE-94",
+        "Pass a function reference, not a string: setTimeout(() => doSomething(), delay).",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"(?i)(?:window\.location|location\.href|location\.replace|location\.assign)\s*=\s*(?:\w*[Uu]rl|.*\+|req\.)",
+        "js-open-redirect",
+        "window.location set with a dynamic value — open redirect if user can control the URL.",
+        "WARNING",
+        "CWE-601",
+        "Validate redirect targets against an allowlist. Never redirect to user-supplied URLs directly.",
+        "A01:2021 - Broken Access Control",
+    ),
+    (
+        r"(?i)localStorage\.setItem\s*\(\s*[\"'](token|jwt|password|secret|auth|api.?key|access.?key)[\"']",
+        "js-sensitive-data-localstorage",
+        "Sensitive credential stored in localStorage — accessible to any script on the page (XSS risk).",
+        "ERROR",
+        "CWE-312",
+        "Store auth tokens in httpOnly cookies (inaccessible to JS). Never store secrets in localStorage.",
+        "A02:2021 - Cryptographic Failures",
+    ),
+    (
+        r"(?i)sessionStorage\.setItem\s*\(\s*[\"'](password|secret|private.?key)[\"']",
+        "js-sensitive-data-sessionstorage",
+        "Sensitive data stored in sessionStorage — readable by all scripts on the page.",
+        "WARNING",
+        "CWE-312",
+        "Use httpOnly, Secure cookies for auth tokens. Avoid storing secrets in Web Storage.",
+        "A02:2021 - Cryptographic Failures",
+    ),
+    (
+        r"dangerouslySetInnerHTML\s*=\s*\{|\bv-html\s*=",
+        "react-dangerous-inner-html",
+        "dangerouslySetInnerHTML / Vue v-html used — XSS if HTML includes unsanitized user input.",
+        "ERROR",
+        "CWE-79",
+        "Sanitize HTML with DOMPurify before rendering: {{ __html: DOMPurify.sanitize(html) }}.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"addEventListener\s*\(\s*[\"']message[\"']",
+        "js-postmessage-missing-origin-check",
+        "postMessage listener detected — ensure event.origin is validated to prevent cross-origin attacks.",
+        "WARNING",
+        "CWE-346",
+        "Always verify: if (event.origin !== 'https://trusted.com') return; inside the message handler.",
+        "A01:2021 - Broken Access Control",
+    ),
+    (
+        r"Object\.assign\s*\(\s*\{\s*\}|__proto__|constructor\.prototype|lodash\.(?:merge|defaultsDeep)",
+        "js-prototype-pollution-risk",
+        "Potential prototype pollution vector — unvalidated nested object merges can corrupt Object.prototype.",
+        "WARNING",
+        "CWE-1321",
+        "Use Object.create(null) or block __proto__/constructor/prototype keys before merging.",
+        "A08:2021 - Software and Data Integrity Failures",
+    ),
+    (
+        r"(?i)(?:const|let|var)\s+(apiKey|api_key|secret|token|password|authKey|jwtSecret)\s*=\s*[\"'][A-Za-z0-9_\-\.]{8,}[\"']",
+        "js-hardcoded-secret",
+        "Hardcoded secret/API key in JavaScript — visible to anyone who can view the source.",
+        "ERROR",
+        "CWE-798",
+        "Load secrets server-side via process.env. Never hardcode API keys in client-side JavaScript.",
+        "A07:2021 - Identification and Authentication Failures",
+    ),
+    (
+        r"\$\([^)]+\)\.html\s*\(",
+        "js-jquery-html-xss",
+        "jQuery .html() called — if argument includes user input, XSS is possible.",
+        "WARNING",
+        "CWE-79",
+        "Use .text() for plain text. For HTML, sanitize with DOMPurify before passing to .html().",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"(?i)Access-Control-Allow-Origin[\"']?\s*:\s*[\"']?\s*\*",
+        "js-cors-wildcard",
+        "CORS wildcard (*) allows any origin to make cross-origin requests.",
+        "WARNING",
+        "CWE-942",
+        "Restrict Access-Control-Allow-Origin to specific trusted origins.",
+        "A05:2021 - Security Misconfiguration",
+    ),
+    (
+        r"(?i)rejectUnauthorized\s*:\s*false|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*['\"]?0",
+        "js-ssl-verification-disabled",
+        "SSL certificate verification is disabled — MITM attacks possible.",
+        "ERROR",
+        "CWE-295",
+        "Remove rejectUnauthorized: false. Use proper CA certificates in production.",
+        "A02:2021 - Cryptographic Failures",
+    ),
+    (
+        r"(?i)(query|execute)\s*\(\s*(?:[`\"'][^`\"']*\$\{|[`\"'][^`\"']*(?:SELECT|INSERT|UPDATE|DELETE)[^`\"']*[\"']\s*\+)",
+        "js-sql-injection-template",
+        "SQL query built with template literals or concatenation — SQL injection risk.",
+        "ERROR",
+        "CWE-89",
+        "Use parameterized queries: db.query('SELECT * FROM users WHERE id = ?', [userId])",
+        "A03:2021 - Injection",
+    ),
+    # ── Modern Node.js / Express / Next.js / NoSQL / Crypto Checks ───────────
+    (
+        r"(?:child_process.*|\bexec|\bexecSync)\s*\([^)]*(?:\$\{|\+)|child_process.*\.(?:exec|execSync)\s*\(",
+        "nodejs-command-injection",
+        "Node.js child_process.exec() spawns a shell — vulnerable to OS command injection.",
+        "ERROR",
+        "CWE-78",
+        "Use execFile() or spawn() with shell: false and pass arguments as an array.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"(?i)x-middleware-subrequest",
+        "nextjs-middleware-bypass-cve-2025-29927",
+        "Reference to x-middleware-subrequest header (CVE-2025-29927 Next.js authorization bypass vector).",
+        "ERROR",
+        "CWE-287",
+        "Strip x-middleware-subrequest at reverse proxy/CDN and upgrade Next.js >= 15.2.3 / 14.2.25.",
+        "A07:2021 - Identification and Authentication Failures",
+    ),
+    (
+        r"(?i)\.(?:find|findOne|updateOne|deleteOne|aggregate)\s*\(\s*req\.(?:body|query|params)|\$where\s*:",
+        "nodejs-nosql-injection",
+        "Unvalidated request object passed directly into MongoDB/NoSQL query or $where operator (NoSQL Injection).",
+        "ERROR",
+        "CWE-943",
+        "Validate and cast fields strictly with Zod/Joi (String(req.body.email)) and disable $where.",
+        "A03:2021 - Injection",
+    ),
+    (
+        r"(?i)\b(?:Model|User|Account|Order)\.(?:create|update|findByIdAndUpdate)\s*\(\s*req\.body\s*\)",
+        "nodejs-mass-assignment",
+        "Passing raw req.body into ORM create/update enables Mass Assignment (e.g., overwriting role='admin').",
+        "ERROR",
+        "CWE-915",
+        "Destructure and whitelist explicitly permitted fields before persisting to database.",
+        "A01:2021 - Broken Access Control",
+    ),
+    (
+        r"jwt\.decode\s*\(|algorithms\s*:\s*\[\s*['\"]none['\"]",
+        "nodejs-jwt-unverified",
+        "jwt.decode() reads claims without verifying signature, or permits 'none' algorithm.",
+        "ERROR",
+        "CWE-347",
+        "Always use jwt.verify(token, secret, { algorithms: ['HS256'] }) or RS256.",
+        "A07:2021 - Identification and Authentication Failures",
+    ),
+    (
+        r"\b(?:fetch|axios(?:\.get|\.post)?)\s*\(\s*(?:req\.(?:query|body|params)|url|targetUrl)",
+        "nodejs-ssrf-risk",
+        "Outbound HTTP fetch/axios called with user-controlled URL — Server-Side Request Forgery (SSRF).",
+        "WARNING",
+        "CWE-918",
+        "Validate URL scheme/hostname against an allowlist and block private/metadata IP ranges.",
+        "A10:2021 - Server-Side Request Forgery",
+        "MEDIUM",
+    ),
+    (
+        r"\bnode-serialize\b|serialize\.unserialize\s*\(",
+        "nodejs-insecure-deserialization",
+        "node-serialize unserialize() executes arbitrary JavaScript IIFE payloads (RCE).",
+        "ERROR",
+        "CWE-502",
+        "Remove node-serialize and replace with JSON.parse() + schema validation.",
+        "A08:2021 - Software and Data Integrity Failures",
+    ),
+]
 
 
 def analyze(code: str) -> List[Dict]:
-    """
-    Analyzes JavaScript/TypeScript source code for security vulnerabilities.
-    Returns a list of finding dicts with type, message, severity, cwe, recommendation, line.
-    """
-    findings = []
-
-    regex_patterns = [
-        # ── XSS via innerHTML ──────────────────────────────────────────────────────
-        (
-            r"\binnerHTML\s*=\s*(?![\"\'][\"\'])",
-            "js-innerhtml-xss",
-            "Assignment to innerHTML — if the value includes user input, this enables DOM-based XSS.",
-            "ERROR",
-            "CWE-79",
-            "Use textContent or innerText for plain text. For HTML, use DOMPurify.sanitize(input) before assigning.",
-        ),
-        (
-            r"\bouterHTML\s*=\s*",
-            "js-outerhtml-xss",
-            "Assignment to outerHTML can cause DOM-based XSS.",
-            "ERROR",
-            "CWE-79",
-            "Use textContent or a sanitization library like DOMPurify.",
-        ),
-        # ── document.write ────────────────────────────────────────────────────────
-        (
-            r"\bdocument\.write\s*\(",
-            "js-document-write-xss",
-            "document.write() with dynamic content can execute injected scripts (XSS).",
-            "ERROR",
-            "CWE-79",
-            "Avoid document.write(). Use DOM manipulation (createElement, appendChild) instead.",
-        ),
-        # ── eval / new Function ───────────────────────────────────────────────────
-        (
-            r"\beval\s*\(|new\s+Function\s*\(",
-            "js-eval-code-injection",
-            "eval() / new Function() with user-controlled input enables JavaScript code injection.",
-            "ERROR",
-            "CWE-94",
-            "Never use eval() or new Function() with user input. Use JSON.parse() for data parsing.",
-        ),
-        (
-            r"setTimeout\s*\(\s*[\"']|setInterval\s*\(\s*[\"']",
-            "js-settimeout-string-eval",
-            "setTimeout/setInterval called with a string argument — equivalent to eval().",
-            "WARNING",
-            "CWE-94",
-            "Pass a function reference, not a string: setTimeout(() => doSomething(), delay).",
-        ),
-        # ── Open Redirect ─────────────────────────────────────────────────────────
-        (
-            r"(?i)(?:window\.location|location\.href|location\.replace|location\.assign)\s*=\s*(?:\w*[Uu]rl|.*\+)",
-            "js-open-redirect",
-            "window.location set with a dynamic value — open redirect if user can control the URL.",
-            "WARNING",
-            "CWE-601",
-            "Validate redirect targets against an allowlist. Never redirect to user-supplied URLs directly.",
-        ),
-        # ── Sensitive data in localStorage / sessionStorage ───────────────────────
-        (
-            r"(?i)localStorage\.setItem\s*\(\s*[\"'](token|jwt|password|secret|auth|api.?key|access.?key)[\"']",
-            "js-sensitive-data-localstorage",
-            "Sensitive credential stored in localStorage — accessible to any script on the page (XSS risk).",
-            "ERROR",
-            "CWE-312",
-            "Store auth tokens in httpOnly cookies (inaccessible to JS). Never store secrets in localStorage.",
-        ),
-        (
-            r"(?i)sessionStorage\.setItem\s*\(\s*[\"'](password|secret|private.?key)[\"']",
-            "js-sensitive-data-sessionstorage",
-            "Sensitive data stored in sessionStorage — readable by all scripts on the page.",
-            "WARNING",
-            "CWE-312",
-            "Use httpOnly, Secure cookies for auth tokens. Avoid storing secrets in Web Storage.",
-        ),
-        # ── React dangerouslySetInnerHTML ─────────────────────────────────────────
-        (
-            r"dangerouslySetInnerHTML\s*=\s*\{",
-            "react-dangerous-inner-html",
-            "dangerouslySetInnerHTML used — XSS if the HTML value includes unsanitized user input.",
-            "ERROR",
-            "CWE-79",
-            "Sanitize the HTML with DOMPurify before passing to dangerouslySetInnerHTML: {{ __html: DOMPurify.sanitize(html) }}",
-        ),
-        # ── postMessage without origin check ──────────────────────────────────────
-        (
-            r"addEventListener\s*\(\s*[\"']message[\"']",
-            "js-postmessage-missing-origin-check",
-            "postMessage listener detected — ensure event.origin is validated to prevent cross-origin attacks.",
-            "WARNING",
-            "CWE-346",
-            "Always verify: if (event.origin !== 'https://trusted.com') return; inside the message handler.",
-        ),
-        # ── Prototype Pollution ───────────────────────────────────────────────────
-        (
-            r"Object\.assign\s*\(\s*\{\s*\}|__proto__|constructor\.prototype",
-            "js-prototype-pollution-risk",
-            "Potential prototype pollution vector — Object.assign with unvalidated user data can corrupt prototypes.",
-            "WARNING",
-            "CWE-1321",
-            "Use Object.create(null) for storing user data. Validate keys against allowlists.",
-        ),
-        # ── Hardcoded secrets in JS ───────────────────────────────────────────────
-        (
-            r"(?i)const\s+(apiKey|api_key|secret|token|password|authKey)\s*=\s*[\"'][A-Za-z0-9_\-\.]{8,}[\"']",
-            "js-hardcoded-secret",
-            "Hardcoded secret/API key in JavaScript — visible to anyone who can view the source.",
-            "ERROR",
-            "CWE-798",
-            "Load secrets server-side. Never hardcode API keys in client-side JavaScript.",
-        ),
-        # ── jQuery .html() with user input ────────────────────────────────────────
-        (
-            r"\$\([^)]+\)\.html\s*\(",
-            "js-jquery-html-xss",
-            "jQuery .html() called — if argument includes user input, XSS is possible.",
-            "WARNING",
-            "CWE-79",
-            "Use .text() for plain text. For HTML, sanitize with DOMPurify before passing to .html().",
-        ),
-        # ── Insecure CORS ─────────────────────────────────────────────────────────
-        (
-            r"(?i)Access-Control-Allow-Origin[\"']?\s*:\s*[\"']?\s*\*",
-            "js-cors-wildcard",
-            "CORS wildcard (*) allows any origin to make cross-origin requests.",
-            "WARNING",
-            "CWE-942",
-            "Restrict Access-Control-Allow-Origin to specific trusted origins.",
-        ),
-        # ── Disabled security in axios ────────────────────────────────────────────
-        (
-            r"(?i)httpsAgent\s*=\s*new\s+https\.Agent\s*\(\s*\{\s*rejectUnauthorized\s*:\s*false",
-            "js-ssl-verification-disabled",
-            "SSL certificate verification is disabled in HTTPS agent — MITM attacks possible.",
-            "ERROR",
-            "CWE-295",
-            "Remove rejectUnauthorized: false. Use proper certificates in production.",
-        ),
-        # ── SQL via Node.js ───────────────────────────────────────────────────────
-        (
-            r"(?i)(query|execute)\s*\(\s*[`\"'].*\$\{|\s*[`\"'].*\+\s*\w+.*(?:SELECT|INSERT|UPDATE|DELETE|WHERE)",
-            "js-sql-injection-template",
-            "SQL query built with template literals or concatenation — SQL injection risk.",
-            "ERROR",
-            "CWE-89",
-            "Use parameterized queries: db.query('SELECT * FROM users WHERE id = ?', [userId])",
-        ),
-    ]
-
-    for pattern, vuln_type, message, severity, cwe, recommendation in regex_patterns:
-        for match in re.finditer(pattern, code, re.DOTALL):
-            findings.append({
-                "type": vuln_type,
-                "message": message,
-                "severity": severity,
-                "cwe": cwe,
-                "recommendation": recommendation,
-                "line": _line_of(code, match.start()),
-            })
-
-    return findings
+    return run_regex_rules(code, JS_RULES, flags=re.MULTILINE, skip_comments=True)

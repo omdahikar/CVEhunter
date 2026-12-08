@@ -24,10 +24,27 @@ def test_stats_endpoint(client):
     response = client.get("/api/stats")
     assert response.status_code == 200
     data = response.json()
-    assert data["version"] == "2.5.0"
+    assert data["version"] == "3.0.0"
     assert "python" in data["supported_languages"]
+    assert "rust" in data["supported_languages"]
     assert "solidity" in data["supported_languages"]
     assert data["engines"]["cve_db"] == "Active"
+
+
+def test_deps_scan_and_sarif_export(client):
+    manifest = '{"dependencies": {"next": "15.1.0", "lodash": "4.17.15"}}'
+    res = client.post("/api/scan/deps", json={"code": manifest, "lang": "deps"})
+    assert res.status_code == 200
+    data = res.json()
+    types = [f["type"] for f in data["findings"]]
+    assert any("cve-2025-29927" in t for t in types)
+    assert any("cve-2021-23337" in t for t in types)
+
+    sarif_res = client.post("/api/export/sarif", json={"findings": data["findings"], "lang": "package.json"})
+    assert sarif_res.status_code == 200
+    sarif = sarif_res.json()
+    assert sarif["version"] == "2.1.0"
+    assert len(sarif["runs"][0]["results"]) >= 2
 
 
 def test_scan_code_detects_vulnerabilities(client):

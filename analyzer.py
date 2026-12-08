@@ -50,6 +50,33 @@ from src.langs.c_cpp_lang import analyze as _analyze_c_cpp
 from src.langs.go_lang import analyze as _analyze_go
 from src.langs.solidity_lang import analyze as _analyze_solidity
 from src.langs.bash_lang import analyze as _analyze_bash
+from src.langs.rust_lang import analyze as _analyze_rust
+from src.langs.csharp_lang import analyze as _analyze_csharp
+from src.langs.ruby_lang import analyze as _analyze_ruby
+from src.langs.mobile_lang import (
+    analyze_kotlin as _analyze_kotlin,
+    analyze_swift as _analyze_swift,
+    analyze_dart as _analyze_dart,
+)
+from src.langs.systems_scripting_lang import (
+    analyze_scala as _analyze_scala,
+    analyze_powershell as _analyze_powershell,
+    analyze_perl as _analyze_perl,
+    analyze_lua as _analyze_lua,
+    analyze_elixir as _analyze_elixir,
+    analyze_r as _analyze_r,
+)
+from src.langs.sql_lang import analyze as _analyze_sql
+from src.langs.iac_lang import (
+    analyze_dockerfile as _analyze_dockerfile,
+    analyze_yaml as _analyze_yaml,
+    analyze_terraform as _analyze_terraform,
+    analyze_xml_svg as _analyze_xml_svg,
+    analyze_graphql as _analyze_graphql,
+)
+from src.langs.sca_deps import analyze as _analyze_deps
+from src.langs.universal_secrets import analyze_universal as _analyze_universal
+from src.langs.common import deduplicate_findings as _dedup_findings
 from src.cve_db_handler import load_cve_database, find_cves_by_cwe, get_cve_stats
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -61,25 +88,74 @@ OPENROUTER_API_KEY = os.getenv("OPENROUTER_API_KEY")
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
 
 SUPPORTED_EXTENSIONS = {
-    '.py':   'python',
-    '.php':  'php',
-    '.js':   'js',
-    '.jsx':  'js',
-    '.ts':   'js',
-    '.tsx':  'js',
-    '.html': 'html',
-    '.htm':  'html',
-    '.java': 'java',
-    '.c':    'c_cpp',
-    '.cpp':  'c_cpp',
-    '.cc':   'c_cpp',
-    '.cxx':  'c_cpp',
-    '.h':    'c_cpp',
-    '.hpp':  'c_cpp',
-    '.go':   'go',
-    '.sol':  'solidity',
-    '.sh':   'bash',
-    '.bash': 'bash',
+    '.py':         'python',
+    '.pyw':        'python',
+    '.php':        'php',
+    '.phtml':      'php',
+    '.js':         'js',
+    '.mjs':        'js',
+    '.cjs':        'js',
+    '.jsx':        'js',
+    '.ts':         'js',
+    '.tsx':        'js',
+    '.vue':        'js',
+    '.svelte':     'js',
+    '.html':       'html',
+    '.htm':        'html',
+    '.java':       'java',
+    '.jsp':        'java',
+    '.c':          'c_cpp',
+    '.cpp':        'c_cpp',
+    '.cc':         'c_cpp',
+    '.cxx':        'c_cpp',
+    '.h':          'c_cpp',
+    '.hpp':        'c_cpp',
+    '.go':         'go',
+    '.sol':        'solidity',
+    '.sh':         'bash',
+    '.bash':       'bash',
+    '.zsh':        'bash',
+    '.rs':         'rust',
+    '.cs':         'csharp',
+    '.cshtml':     'csharp',
+    '.vb':         'csharp',
+    '.rb':         'ruby',
+    '.erb':        'ruby',
+    '.kt':         'kotlin',
+    '.kts':        'kotlin',
+    '.swift':      'swift',
+    '.dart':       'dart',
+    '.scala':      'scala',
+    '.ps1':        'powershell',
+    '.psm1':       'powershell',
+    '.pl':         'perl',
+    '.pm':         'perl',
+    '.lua':        'lua',
+    '.ex':         'elixir',
+    '.exs':        'elixir',
+    '.r':          'r',
+    '.sql':        'sql',
+    '.dockerfile': 'dockerfile',
+    '.yml':        'yaml',
+    '.yaml':       'yaml',
+    '.tf':         'terraform',
+    '.tfvars':     'terraform',
+    '.hcl':        'terraform',
+    '.xml':        'xml',
+    '.svg':        'xml',
+    '.graphql':    'graphql',
+    '.gql':        'graphql',
+}
+
+SPECIAL_FILENAMES = {
+    'dockerfile':       'dockerfile',
+    'package.json':     'deps',
+    'requirements.txt': 'deps',
+    'composer.json':    'deps',
+    'pom.xml':          'deps',
+    'go.mod':           'deps',
+    'cargo.toml':       'deps',
+    'gemfile':          'deps',
 }
 
 SEVERITY_STYLE = {
@@ -104,46 +180,98 @@ SEVERITY_RANK = {"ERROR": 3, "WARNING": 2, "INFO": 1}
 def detect_language(file_path: str, lang_hint: str = "auto") -> str:
     if lang_hint and lang_hint != "auto":
         return lang_hint
-    return SUPPORTED_EXTENSIONS.get(Path(file_path).suffix.lower(), "unknown")
+    p = Path(file_path)
+    if p.name.lower() in SPECIAL_FILENAMES:
+        return SPECIAL_FILENAMES[p.name.lower()]
+    if p.name.lower().startswith("dockerfile"):
+        return "dockerfile"
+    return SUPPORTED_EXTENSIONS.get(p.suffix.lower(), "unknown")
+
+
+def auto_infer_language_from_code(code: str) -> str:
+    """Heuristically infers the programming language or manifest from raw source code."""
+    s = code.strip()
+    if not s:
+        return "unknown"
+    if re.search(r"^\s*<\?php\b", s, re.MULTILINE):
+        return "php"
+    if re.search(r"^\s*pragma\s+solidity\b|\bcontract\s+\w+\s*\{", s, re.MULTILINE):
+        return "solidity"
+    if re.search(r"^\s*FROM\s+[a-zA-Z0-9_.\-/]+", s, re.MULTILINE) and re.search(r"^\s*(?:RUN|CMD|ENTRYPOINT|COPY)\s+", s, re.MULTILINE):
+        return "dockerfile"
+    if (s.startswith("{") and ('"dependencies"' in s or '"devDependencies"' in s or '"require"' in s)) or ("<artifactId>" in s and "<dependency>" in s):
+        return "deps"
+    if re.search(r"^\s*package\s+main\b|func\s+\w+\s*\(", s, re.MULTILINE) and (":=" in s or "fmt." in s):
+        return "go"
+    if re.search(r"\bfn\s+\w+\s*\(.*\)\s*(?:->|\{)|\blet\s+mut\s+|\bunsafe\s*\{", s):
+        return "rust"
+    if re.search(r"\busing\s+System;|\bnamespace\s+\w+|\bBinaryFormatter\b|\bSqlCommand\b", s):
+        return "csharp"
+    if re.search(r"^\s*#include\s*[<\"].*\.(?:h|hpp)[>\"]|\bprintf\s*\(|\bstrcpy\s*\(|\bgets\s*\(", s, re.MULTILINE):
+        return "c_cpp"
+    if re.search(r"\bpublic\s+class\s+\w+|\bSystem\.out\.println|\bInitialContext\b", s):
+        return "java"
+    if re.search(r"^\s*def\s+\w+\s*\(|^\s*import\s+(?:pickle|yaml|os|sys|torch|flask|django)\b", s, re.MULTILINE):
+        return "python"
+    if re.search(r"\b(?:const|let|var|function|export|import)\b.*(?:=>|document\.|window\.|require\(|localStorage)", s):
+        return "js"
+    if re.search(r"^\s*(?:resource|provider|variable)\s+\"[^\"]+\"", s, re.MULTILINE):
+        return "terraform"
+    if re.search(r"^\s*(?:<!DOCTYPE\s+html|<html|<form|<script|<a\s+href)", s, re.IGNORECASE | re.MULTILINE):
+        return "html"
+    if re.search(r"^\s*#!/bin/(?:ba)?sh|\|\s*(?:bash|sh)\b", s, re.MULTILINE):
+        return "bash"
+    return "unknown"
 
 
 # ─────────────────────────────────────────────────────────────────────────────
 # CORE CODE ANALYSIS
 # ─────────────────────────────────────────────────────────────────────────────
 
+def compute_security_score(findings: list) -> dict:
+    """Computes a 0-100 Security Posture Score and Letter Grade (A+ to F)."""
+    penalty = 0
+    for f in findings:
+        sev = f.get("severity", "INFO")
+        if sev == "ERROR":
+            penalty += 18
+        elif sev == "WARNING":
+            penalty += 7
+        else:
+            penalty += 2
+    score = max(0, 100 - penalty)
+    if score >= 95:
+        grade = "A+"
+    elif score >= 85:
+        grade = "A"
+    elif score >= 70:
+        grade = "B"
+    elif score >= 50:
+        grade = "C"
+    elif score >= 30:
+        grade = "D"
+    else:
+        grade = "F"
+    return {"score": score, "grade": grade}
+
+
 def analyze_code(code: str, lang: str = "auto") -> list:
     """
-    Unified entry point for all source code analysis.
-    Dispatches to language-specific analyzers and runs universal checks.
+    Unified entry point for all source code analysis across 25+ languages & formats.
+    Dispatches to language-specific analyzers and runs universal secret/vulnerability checks.
     """
-    findings = []
-
-    # ── Universal: hardcoded secrets (all languages) ───────────────────────────
-    secret_pattern = (
-        r"(?i)"
-        r"(api[_-]?key|apikey|secret[_-]?key|password|passwd|db[_-]?pass|"
-        r"access[_-]?token|auth[_-]?token|private[_-]?key|client[_-]?secret|"
-        r"jwt[_-]?secret|encryption[_-]?key|signing[_-]?key)"
-        r"\s*[=:]\s*['\"]([A-Za-z0-9_\-\.+/]{8,})['\"]"
-    )
-    for match in re.finditer(secret_pattern, code):
-        findings.append({
-            "type":           "hardcoded-secret",
-            "message":        f"Hard-coded credential detected: '{match.group(1)}'",
-            "severity":       "ERROR",
-            "cwe":            "CWE-798",
-            "recommendation": "Move secrets to environment variables or a managed secrets vault. Never commit credentials.",
-            "line":           code[:match.start()].count('\n') + 1,
-        })
-
-    # ── Language-specific dispatch ──────────────────────────────────────────────
     lang_analyzers = {
         "python":     _analyze_python,
+        "py":         _analyze_python,
         "php":        _analyze_php,
         "js":         _analyze_js,
         "javascript": _analyze_js,
         "typescript": _analyze_js,
+        "ts":         _analyze_js,
+        "tsx":        _analyze_js,
+        "jsx":        _analyze_js,
         "html":       _analyze_html,
+        "htm":        _analyze_html,
         "java":       _analyze_java,
         "c":          _analyze_c_cpp,
         "cpp":        _analyze_c_cpp,
@@ -155,12 +283,52 @@ def analyze_code(code: str, lang: str = "auto") -> list:
         "bash":       _analyze_bash,
         "sh":         _analyze_bash,
         "shell":      _analyze_bash,
+        "rust":       _analyze_rust,
+        "rs":         _analyze_rust,
+        "csharp":     _analyze_csharp,
+        "cs":         _analyze_csharp,
+        "dotnet":     _analyze_csharp,
+        "ruby":       _analyze_ruby,
+        "rb":         _analyze_ruby,
+        "kotlin":     _analyze_kotlin,
+        "kt":         _analyze_kotlin,
+        "swift":      _analyze_swift,
+        "dart":       _analyze_dart,
+        "scala":      _analyze_scala,
+        "powershell": _analyze_powershell,
+        "ps1":        _analyze_powershell,
+        "perl":       _analyze_perl,
+        "lua":        _analyze_lua,
+        "elixir":     _analyze_elixir,
+        "r":          _analyze_r,
+        "sql":        _analyze_sql,
+        "dockerfile": _analyze_dockerfile,
+        "docker":     _analyze_dockerfile,
+        "yaml":       _analyze_yaml,
+        "yml":        _analyze_yaml,
+        "k8s":        _analyze_yaml,
+        "terraform":  _analyze_terraform,
+        "tf":         _analyze_terraform,
+        "xml":        _analyze_xml_svg,
+        "svg":        _analyze_xml_svg,
+        "graphql":    _analyze_graphql,
+        "deps":       _analyze_deps,
+        "sca":        _analyze_deps,
     }
-    lang_key = lang.lower() if lang else "unknown"
+
+    lang_key = lang.lower() if lang else "auto"
+    if lang_key in ("auto", "unknown", ""):
+        inferred = auto_infer_language_from_code(code)
+        lang_key = inferred if inferred != "unknown" else "unknown"
+
+    use_generic_fallback = lang_key not in lang_analyzers
+
+    findings = _analyze_universal(code, include_generic_fallback=use_generic_fallback)
+
     if lang_key in lang_analyzers:
         findings.extend(lang_analyzers[lang_key](code))
 
-    return findings
+    return _dedup_findings(findings)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -328,16 +496,41 @@ def _check_injection_patterns(req: dict) -> list:
             "cwe": "CWE-90", "severity": "WARNING",
             "recommendation": "Sanitize LDAP input — escape special characters: ( ) * \\ NUL",
         },
+        "Server-Side Template Injection (SSTI)": {
+            "regex": r"(\{\{.*?\*.*?|\$\{.*?7\*7|\#\{.*?7\*7|<%.*?%>)",
+            "cwe": "CWE-1336", "severity": "ERROR",
+            "recommendation": "Never render untrusted user input as a server-side template expression.",
+        },
+        "CRLF / HTTP Response Splitting": {
+            "regex": r"(?i)(%0d%0a|%0d|%0a|\\r\\n)[^\s]*(?:Set-Cookie|Location|Content-Type)",
+            "cwe": "CWE-113", "severity": "ERROR",
+            "recommendation": "Strip CR and LF characters from all values written into HTTP response headers.",
+        },
+        "Next.js Middleware Bypass (CVE-2025-29927)": {
+            "regex": r"(?i)x-middleware-subrequest",
+            "cwe": "CWE-287", "severity": "ERROR",
+            "recommendation": "Block external x-middleware-subrequest headers at the edge/proxy and upgrade Next.js.",
+        },
     }
     for name, details in PATTERNS.items():
         if re.search(details["regex"], surface):
             findings.append({
-                "type":           f"potential-{name.lower().replace(' ', '-').replace('(', '').replace(')', '')}",
+                "type":           f"potential-{name.lower().replace(' ', '-').replace('(', '').replace(')', '').replace('/', '-').replace('--', '-')}",
                 "message":        f"Potential {name} pattern detected in request.",
                 "severity":       details["severity"],
                 "cwe":            details["cwe"],
                 "recommendation": details["recommendation"],
             })
+
+    # HTTP Request Smuggling (CL.TE / TE.CL desync)
+    if "transfer-encoding" in req["headers"] and "content-length" in req["headers"]:
+        findings.append({
+            "type":           "potential-http-request-smuggling",
+            "message":        "Both Transfer-Encoding and Content-Length headers present — potential HTTP Request Smuggling (CL.TE / TE.CL).",
+            "severity":       "ERROR",
+            "cwe":            "CWE-444",
+            "recommendation": "Reject ambiguous requests containing both Transfer-Encoding and Content-Length per RFC 9112.",
+        })
     return findings
 
 
@@ -733,9 +926,60 @@ def save_to_markdown(findings: list, output_file: str, metadata: dict = None, cv
         console.print(f"[red]❌ Failed to save Markdown report: {e}[/red]")
 
 
+def generate_sarif(findings: list, target: str = "CVEHunterAI-scan") -> dict:
+    """Generates a SARIF v2.1.0 compliant report for GitHub Code Scanning & CI/CD."""
+    rules_map = {}
+    results = []
+    level_map = {"ERROR": "error", "WARNING": "warning", "INFO": "note"}
+
+    for f in findings:
+        rule_id = f.get("type", "cvehunter-finding")
+        cwe = f.get("cwe") or "CWE-20"
+        if rule_id not in rules_map:
+            rules_map[rule_id] = {
+                "id": rule_id,
+                "name": rule_id,
+                "shortDescription": {"text": f.get("message", rule_id)[:120]},
+                "help": {"text": f.get("recommendation", "Remediate according to CWE guidelines.")},
+                "properties": {"tags": ["security", cwe]},
+            }
+        results.append({
+            "ruleId": rule_id,
+            "level": level_map.get(f.get("severity", "INFO"), "note"),
+            "message": {"text": f.get("message", "")},
+            "locations": [{
+                "physicalLocation": {
+                    "artifactLocation": {"uri": f.get("path") or target},
+                    "region": {"startLine": max(1, int(f.get("line") or 1))},
+                }
+            }],
+        })
+
+    return {
+        "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{
+            "tool": {
+                "driver": {
+                    "name": "CVEHunterAI",
+                    "version": "3.0.0",
+                    "informationUri": "https://cvehunterai-app.web.app",
+                    "rules": list(rules_map.values()),
+                }
+            },
+            "results": results,
+        }],
+    }
+
+
 def save_report(findings: list, output_file: str, metadata: dict = None, cve_db: dict = None):
-    """Saves findings as JSON or Markdown based on file extension."""
-    if output_file.lower().endswith(('.md', '.markdown')):
+    """Saves findings as SARIF, Markdown, or JSON based on file extension."""
+    low = output_file.lower()
+    if low.endswith('.sarif'):
+        sarif_data = generate_sarif(findings, target=(metadata or {}).get("target", "source"))
+        Path(output_file).write_text(json.dumps(sarif_data, indent=2), encoding='utf-8')
+        console.print(f"[green]📄 SARIF 2.1.0 report saved → {output_file}[/green]")
+    elif low.endswith(('.md', '.markdown')):
         save_to_markdown(findings, output_file, metadata, cve_db=cve_db)
     else:
         save_to_json(findings, output_file, metadata)
@@ -868,8 +1112,8 @@ def main():
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument("target",        nargs="?", default=None, help="File to analyze, .http request file, or directory")
-    parser.add_argument("--lang",        default="auto",  help="Language override: python, php, js, html")
-    parser.add_argument("--output-file", metavar="FILE",  help="Save findings to JSON or Markdown file (.json/.md)")
+    parser.add_argument("--lang",        default="auto",  help="Language override (python, js, php, java, c_cpp, go, rust, csharp, ruby, solidity, kotlin, swift, bash, sql, dockerfile, yaml, terraform, deps, etc.)")
+    parser.add_argument("--output-file", metavar="FILE",  help="Save findings to JSON, Markdown, or SARIF (.json/.md/.sarif)")
     parser.add_argument("--no-ai",       action="store_true", help="Offline mode — skip AI analysis")
     parser.add_argument("--scan-dir",    action="store_true", help="Recursively scan all supported files in a directory")
     parser.add_argument("--verbose",     action="store_true", help="Show extended debug output")
@@ -885,9 +1129,9 @@ def main():
     # ── Banner ─────────────────────────────────────────────────────────────
     console.print()
     console.print(Panel.fit(
-        "[bold red]🕵️   CVEHunterAI[/bold red]  [bold white]v2.0[/bold white]\n"
-        "[dim]Advanced Hybrid SAST + AI Security Analyzer[/dim]\n"
-        "[dim]Python · PHP · JavaScript · HTML  ·  Semgrep · AI[/dim]",
+        "[bold red]🕵️   CVEHunterAI[/bold red]  [bold white]v3.0[/bold white]\n"
+        "[dim]Universal Hybrid SAST + Taint + SCA + AI Security Platform[/dim]\n"
+        "[dim]25+ Languages · Classic & 2024-2026 CVEs · Semgrep · Gemini AI[/dim]",
         border_style="red",
         padding=(0, 2),
     ))

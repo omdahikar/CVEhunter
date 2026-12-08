@@ -179,3 +179,57 @@ rules:
     severity: WARNING
     metadata:
       cwe: "CWE-1022"
+
+  # ════════════════════════════════════════
+  # JAVA, GO, RUST, C#, RUBY & MODERN RULES
+  # ════════════════════════════════════════
+
+  - id: python-torch-load-unsafe
+    pattern: torch.load($X)
+    message: "torch.load() without weights_only=True uses pickle deserialization (CVE-2025-32434 RCE)."
+    languages: [python]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+
+  - id: java-jndi-lookup-rce
+    pattern: $CTX.lookup($NAME)
+    message: "JNDI lookup with potentially untrusted name enables remote code execution (Log4j/JNDI)."
+    languages: [java]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-917"
+
+  - id: go-tls-skip-verify
+    pattern: |
+      &tls.Config{..., InsecureSkipVerify: true, ...}
+    message: "TLS InsecureSkipVerify=true disables certificate verification (MITM risk)."
+    languages: [go]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-295"
+
+  - id: ruby-yaml-load-unsafe
+    pattern: YAML.load($X)
+    message: "YAML.load() deserializes arbitrary Ruby objects (RCE) — use YAML.safe_load()."
+    languages: [ruby]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+
+  - id: csharp-binary-formatter
+    pattern: new BinaryFormatter()
+    message: "BinaryFormatter is insecure and allows Remote Code Execution during deserialization."
+    languages: [csharp]
+    severity: ERROR
+    metadata:
+      cwe: "CWE-502"
+
+  - id: rust-unsafe-block
+    pattern: |
+      unsafe { ... }
+    message: "Rust unsafe block bypasses borrow-checker memory safety guarantees."
+    languages: [rust]
+    severity: WARNING
+    metadata:
+      cwe: "CWE-119"

@@ -1739,3 +1739,101 @@ body {
     font-size: 2rem;
   }
 }
+
+/* ── V3.0 ENHANCED SCANNER, SNIPPETS, FILE BREAKDOWN & AI CHAT ─────── */
+.owasp-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  background: rgba(139, 92, 246, 0.14);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+
+.finding-snippet {
+  background: #060910;
+  border: 1px solid var(--border-color);
+  border-left: 3px solid var(--accent-cyan);
+  border-radius: var(--radius-sm);
+  padding: 9px 12px;
+  margin: 8px 0 10px 0;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+
+.file-breakdown-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 14px 18px;
+  margin-bottom: 18px;
+}
+
+.fb-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin-bottom: 10px;
+}
+
+.fb-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.fb-chip {
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border-color);
+}
+
+.fb-chip.fb-vuln {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+}
+
+.fb-chip.fb-clean {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: #6ee7b7;
+}
+
+.ai-chat-followup {
+  display: flex;
+  gap: 10px;
+  padding: 14px 24px 18px;
+  border-top: 1px solid rgba(139, 92, 246, 0.2);
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.ai-chat-followup .cyber-input {
+  flex: 1;
+}
+
+.ai-followup-exchange {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px dashed rgba(139, 92, 246, 0.3);
+}
+
+.followup-q {
+  background: rgba(56, 189, 248, 0.08);
+  border-left: 3px solid var(--accent-blue);
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-bottom: 10px;
+  color: var(--text-main);
+}
+
+.cyber-select optgroup {
+  background: var(--bg-secondary);
+  color: var(--accent-blue);
+  font-weight: 700;
+}
