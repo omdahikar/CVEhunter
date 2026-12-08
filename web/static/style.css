@@ -222,20 +222,21 @@ body {
 /* ── TABS ──────────────────────────────────────────────────────────── */
 .tabs-bar {
   display: flex;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 20px;
   border-bottom: 1px solid var(--border-color);
   padding-bottom: 12px;
-  overflow-x: auto;
+  overflow-x: visible;
 }
 
 .tab-btn {
   background: transparent;
   color: var(--text-muted);
   border: 1px solid transparent;
-  padding: 10px 18px;
+  padding: 9px 14px;
   border-radius: var(--radius-md);
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
   display: flex;
@@ -446,6 +447,84 @@ body {
   color: var(--text-main);
   border-color: var(--accent-blue);
   background: rgba(56, 189, 248, 0.05);
+}
+
+.cyber-btn.danger {
+  background: rgba(239, 68, 68, 0.14);
+  color: #f87171;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.cyber-btn.danger:hover {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+  color: #ffffff;
+  border-color: #ef4444;
+  box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35);
+}
+
+/* ── TOAST NOTIFICATIONS ───────────────────────────────────────────── */
+.cyber-toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+  pointer-events: none;
+}
+
+.cyber-toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: rgba(15, 23, 42, 0.96);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  font-size: 0.85rem;
+  line-height: 1.45;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(10px);
+  animation: toastSlideIn 0.22s ease;
+}
+
+.cyber-toast.success {
+  border-color: rgba(16, 185, 129, 0.55);
+}
+
+.cyber-toast.success i {
+  color: #34d399;
+}
+
+.cyber-toast.error {
+  border-color: rgba(239, 68, 68, 0.6);
+}
+
+.cyber-toast.error i {
+  color: #f87171;
+}
+
+.cyber-toast.info {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.cyber-toast.info i {
+  color: #38bdf8;
+}
+
+@keyframes toastSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ── DROPZONE CARD ─────────────────────────────────────────────────── */

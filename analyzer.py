@@ -193,34 +193,58 @@ def auto_infer_language_from_code(code: str) -> str:
     s = code.strip()
     if not s:
         return "unknown"
-    if re.search(r"^\s*<\?php\b", s, re.MULTILINE):
+    if re.search(r"^\s*<\?php\b|\$_(?:GET|POST|REQUEST|COOKIE|SERVER)\b", s, re.MULTILINE):
         return "php"
-    if re.search(r"^\s*pragma\s+solidity\b|\bcontract\s+\w+\s*\{", s, re.MULTILINE):
+    if re.search(r"^\s*pragma\s+solidity\b|\bcontract\s+\w+\s*\{|\btx\.origin\b|\bmsg\.sender\b", s, re.MULTILINE):
         return "solidity"
-    if re.search(r"^\s*FROM\s+[a-zA-Z0-9_.\-/]+", s, re.MULTILINE) and re.search(r"^\s*(?:RUN|CMD|ENTRYPOINT|COPY)\s+", s, re.MULTILINE):
+    if re.search(r"^\s*FROM\s+[a-zA-Z0-9_.\-/]+", s, re.MULTILINE):
         return "dockerfile"
     if (s.startswith("{") and ('"dependencies"' in s or '"devDependencies"' in s or '"require"' in s)) or ("<artifactId>" in s and "<dependency>" in s):
         return "deps"
-    if re.search(r"^\s*package\s+main\b|func\s+\w+\s*\(", s, re.MULTILINE) and (":=" in s or "fmt." in s):
+    if re.search(r"^\s*package\s+\w+\b|func\s+\w+\s*\(|InsecureSkipVerify\s*:\s*true", s, re.MULTILINE):
         return "go"
-    if re.search(r"\bfn\s+\w+\s*\(.*\)\s*(?:->|\{)|\blet\s+mut\s+|\bunsafe\s*\{", s):
+    if re.search(r"\bfn\s+\w+\s*\(.*\)\s*(?:->|\{)|\blet\s+mut\s+|\bunsafe\s*\{|sqlx::query", s):
         return "rust"
-    if re.search(r"\busing\s+System;|\bnamespace\s+\w+|\bBinaryFormatter\b|\bSqlCommand\b", s):
+    if re.search(r"\busing\s+System;|\bnamespace\s+\w+|\bBinaryFormatter\b|\bSqlCommand\b|ServerCertificate(?:Custom)?ValidationCallback", s):
         return "csharp"
     if re.search(r"^\s*#include\s*[<\"].*\.(?:h|hpp)[>\"]|\bprintf\s*\(|\bstrcpy\s*\(|\bgets\s*\(", s, re.MULTILINE):
         return "c_cpp"
-    if re.search(r"\bpublic\s+class\s+\w+|\bSystem\.out\.println|\bInitialContext\b", s):
+    if re.search(r"\bpublic\s+class\s+\w+|\bSystem\.out\.println|\bInitialContext\b|Runtime\.getRuntime\(\)", s):
         return "java"
-    if re.search(r"^\s*def\s+\w+\s*\(|^\s*import\s+(?:pickle|yaml|os|sys|torch|flask|django)\b", s, re.MULTILINE):
+    if re.search(r"^\s*def\s+\w+\s*\(|^\s*import\s+\w+|pickle\.loads|torch\.load|yaml\.load|render_template_string", s, re.MULTILINE):
         return "python"
-    if re.search(r"\b(?:const|let|var|function|export|import)\b.*(?:=>|document\.|window\.|require\(|localStorage)", s):
+    if re.search(r"\b(?:const|let|var|function|export|import)\b|\.(?:innerHTML|outerHTML)\b|localStorage\.|req\.(?:body|query|params)|document\.write", s):
         return "js"
-    if re.search(r"^\s*(?:resource|provider|variable)\s+\"[^\"]+\"", s, re.MULTILINE):
+    if re.search(r"\bYAML\.load\b|\bMarshal\.load\b|\.permit!|\.html_safe\b|User\.where\(", s):
+        return "ruby"
+    if re.search(r"\baddJavascriptInterface\b|\brawQuery\b|\bMODE_WORLD_READABLE\b", s):
+        return "kotlin"
+    if re.search(r"\bUserDefaults\.standard\b|\bevaluateJavaScript\b|\bCC_MD5\b|\bUIWebView\b", s):
+        return "swift"
+    if re.search(r"\bbadCertificateCallback\b|\bprefs\.setString\b", s):
+        return "dart"
+    if re.search(r"\bInvoke-Expression\b|\bConvertTo-SecureString\b", s, re.IGNORECASE):
+        return "powershell"
+    if re.search(r":erlang\.binary_to_term|\bCode\.eval_string\b", s):
+        return "elixir"
+    if re.search(r"\beval\s*\(\s*parse\s*\(\s*text\s*=", s):
+        return "r"
+    if re.search(r"\bloadstring\s*\(|\bos\.execute\s*\(", s):
+        return "lua"
+    if re.search(r"^\s*(?:resource|provider|variable)\s+\"[^\"]+\"|\bacl\s*=\s*\"public-read\"|\bcidr_blocks\s*=", s, re.MULTILINE):
         return "terraform"
+    if re.search(r"^\s*<!DOCTYPE\s+[^>]*SYSTEM|<!ENTITY\s+|<svg\b", s, re.IGNORECASE | re.MULTILINE):
+        return "xml"
+    if re.search(r"\bintrospection\s*:\s*true|\b__schema\b", s):
+        return "graphql"
     if re.search(r"^\s*(?:<!DOCTYPE\s+html|<html|<form|<script|<a\s+href)", s, re.IGNORECASE | re.MULTILINE):
         return "html"
-    if re.search(r"^\s*#!/bin/(?:ba)?sh|\|\s*(?:bash|sh)\b", s, re.MULTILINE):
+    if re.search(r"^\s*(?:privileged|allowPrivilegeEscalation|hostNetwork)\s*:|\$\{\{\s*github\.event", s, re.MULTILINE):
+        return "yaml"
+    if re.search(r"^\s*#!/bin/(?:ba)?sh|\|\s*(?:bash|sh)\b|\bchmod\s+0?777\b", s, re.MULTILINE):
         return "bash"
+    if re.search(r"^\s*(?:EXEC\s+xp_cmdshell|CREATE\s+USER\b|GRANT\s+ALL\s+PRIVILEGES)", s, re.IGNORECASE | re.MULTILINE):
+        return "sql"
     return "unknown"
 
 

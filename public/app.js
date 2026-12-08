@@ -9,17 +9,65 @@ let lastTargetName = 'code-snippet';
 let lastScannedCode = '';
 let lastScannedLang = 'python';
 let lastAiContext = '';
+let lastAiFindings = [];
 let currentFileBreakdown = null;
 
-// ── API KEY CONFIGURATION ──────────────────────────────────────────────────
-const DEFAULT_GEMINI_KEY = "AIzaSyB0r_lW_vS14PYmj6Xv3MMbx13T6R4OK_s";
+// ── RUNTIME HELPERS & TOAST NOTIFICATIONS ──────────────────────────────────
+function isBackendAvailable() {
+  const host = (window.location && window.location.hostname) || '';
+  return !host.endsWith('.web.app') && !host.endsWith('.firebaseapp.com') && window.location.protocol !== 'file:';
+}
 
+function showToast(msg, type = 'info') {
+  let container = document.getElementById('cyberToastContainer');
+  if (!container) {
+    container = document.createElement('div');
+    container.id = 'cyberToastContainer';
+    container.className = 'cyber-toast-container';
+    document.body.appendChild(container);
+  }
+  const iconMap = {
+    success: 'fa-circle-check',
+    error: 'fa-circle-exclamation',
+    info: 'fa-circle-info',
+  };
+  const toast = document.createElement('div');
+  toast.className = `cyber-toast ${type}`;
+  toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info}"></i><span>${escapeHtml(msg)}</span>`;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.opacity = '0';
+    toast.style.transition = 'opacity 0.25s ease';
+    setTimeout(() => toast.remove(), 260);
+  }, 3600);
+}
+
+// ── API KEY & SYNTHESIS CONFIGURATION ──────────────────────────────────────
 function getGeminiKey() {
-  return localStorage.getItem("cvehunter_gemini_key") || DEFAULT_GEMINI_KEY;
+  return (localStorage.getItem("cvehunter_gemini_key") || '').trim();
+}
+
+function getOpenRouterKey() {
+  return (localStorage.getItem("cvehunter_openrouter_key") || '').trim();
+}
+
+function updateAiBadgeStatus() {
+  const badge = document.getElementById('aiModelStatusBadge');
+  if (!badge) return;
+  if (getGeminiKey()) {
+    badge.textContent = 'Custom Gemini Key';
+  } else if (getOpenRouterKey()) {
+    badge.textContent = 'Custom OpenRouter Key';
+  } else {
+    badge.textContent = 'Built-in AI Synthesis';
+  }
 }
 
 function openKeyModal() {
-  document.getElementById('customApiKeyInput').value = localStorage.getItem("cvehunter_gemini_key") || '';
+  const gemInput = document.getElementById('customApiKeyInput');
+  const orInput = document.getElementById('customOpenRouterKeyInput');
+  if (gemInput) gemInput.value = getGeminiKey();
+  if (orInput) orInput.value = getOpenRouterKey();
   document.getElementById('aiKeyModal').style.display = 'flex';
 }
 
@@ -28,59 +76,112 @@ function closeKeyModal() {
 }
 
 function saveCustomKey() {
-  const val = document.getElementById('customApiKeyInput').value.trim();
-  if (val) {
-    localStorage.setItem("cvehunter_gemini_key", val);
-    document.getElementById('aiModelStatusBadge').textContent = 'Custom Gemini Key';
-  } else {
-    localStorage.removeItem("cvehunter_gemini_key");
-    document.getElementById('aiModelStatusBadge').textContent = 'Gemini 2.5 Flash (Active)';
-  }
+  const gemVal = (document.getElementById('customApiKeyInput')?.value || '').trim();
+  const orVal = (document.getElementById('customOpenRouterKeyInput')?.value || '').trim();
+  if (gemVal) localStorage.setItem("cvehunter_gemini_key", gemVal);
+  else localStorage.removeItem("cvehunter_gemini_key");
+
+  if (orVal) localStorage.setItem("cvehunter_openrouter_key", orVal);
+  else localStorage.removeItem("cvehunter_openrouter_key");
+
+  updateAiBadgeStatus();
   closeKeyModal();
-  alert("AI settings saved successfully!");
+  showToast("AI security settings saved successfully!", "success");
 }
 
 function resetDefaultKey() {
   localStorage.removeItem("cvehunter_gemini_key");
-  document.getElementById('customApiKeyInput').value = '';
-  document.getElementById('aiModelStatusBadge').textContent = 'Gemini 2.5 Flash (Active)';
-  alert("Reset to built-in Gemini 2.5 Flash key.");
+  localStorage.removeItem("cvehunter_openrouter_key");
+  const gemInput = document.getElementById('customApiKeyInput');
+  const orInput = document.getElementById('customOpenRouterKeyInput');
+  if (gemInput) gemInput.value = '';
+  if (orInput) orInput.value = '';
+  updateAiBadgeStatus();
+  showToast("Switched to Built-in Local Security Synthesis Engine.", "info");
 }
 
-// ── CALL GEMINI (MULTI-MODEL FALLBACK) VIA GOOGLE AI REST API ──────────────
-async function callGeminiAi(promptText, maxTokens = 3200) {
-  const apiKey = getGeminiKey();
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-  let lastErr = null;
+// ── HYBRID CLOUD LLM / BACKEND / LOCAL SYNTHESIS DISPATCHER ────────────────
+async function callGeminiAi(promptText, maxTokens = 3200, backendPayload = null) {
+  let cloudWarning = null;
 
-  for (const modelName of models) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${apiKey}`;
-    const payload = {
-      contents: [{ parts: [{ text: promptText }] }],
-      generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens }
-    };
-
+  // 1. Try local FastAPI backend AI engine when running locally
+  if (isBackendAvailable() && backendPayload) {
     try {
-      const resp = await fetch(url, {
+      const resp = await fetch('/api/ai/deep-analysis', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(backendPayload)
       });
-
-      if (!resp.ok) {
-        const err = await resp.json().catch(() => ({}));
-        lastErr = new Error(err.error?.message || `Gemini API request failed (${resp.status})`);
-        continue;
+      if (resp.ok) {
+        const data = await resp.json();
+        if (data && data.success && data.analysis) {
+          return { text: data.analysis, source: data.model || 'Backend AI Security Engine' };
+        }
       }
+    } catch (e) {}
+  }
 
-      const data = await resp.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (text) return text;
-    } catch (e) {
-      lastErr = e;
+  // 2. Try user-configured Google Gemini API key
+  const apiKey = getGeminiKey();
+  if (apiKey) {
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    for (const modelName of models) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: promptText }] }],
+            generationConfig: { temperature: 0.2, maxOutputTokens: maxTokens }
+          })
+        });
+        if (!resp.ok) {
+          const err = await resp.json().catch(() => ({}));
+          cloudWarning = err.error?.message || `Gemini HTTP ${resp.status}`;
+          continue;
+        }
+        const data = await resp.json();
+        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (text) return { text, source: `Google ${modelName}` };
+      } catch (e) {
+        cloudWarning = e.message;
+      }
     }
   }
-  throw lastErr || new Error("No response generated by Gemini model.");
+
+  // 3. Try user-configured OpenRouter API key
+  const orKey = getOpenRouterKey();
+  if (orKey) {
+    try {
+      const resp = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${orKey}`
+        },
+        body: JSON.stringify({
+          model: 'google/gemini-2.0-flash-exp:free',
+          messages: [{ role: 'user', content: promptText }],
+          max_tokens: maxTokens,
+          temperature: 0.2
+        })
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        const text = data.choices?.[0]?.message?.content;
+        if (text) return { text, source: 'OpenRouter Cloud LLM' };
+      } else {
+        const err = await resp.json().catch(() => ({}));
+        cloudWarning = err.error?.message || `OpenRouter HTTP ${resp.status}`;
+      }
+    } catch (e) {
+      cloudWarning = e.message;
+    }
+  }
+
+  // Return null with optional warning so callers seamlessly synthesize locally
+  return { text: null, warning: cloudWarning };
 }
 
 // ── INITIALIZATION ──────────────────────────────────────────────────────────
@@ -88,6 +189,7 @@ document.addEventListener('DOMContentLoaded', () => {
   setupDropzone();
   loadSample('python_pickle');
   renderScanHistory();
+  updateAiBadgeStatus();
 });
 
 // Tab navigation
@@ -101,6 +203,15 @@ function switchTab(tabName) {
   const target = document.getElementById(`tab-${tabName}`);
   if (target) target.classList.add('active');
   if (tabName === 'history') renderScanHistory();
+
+  const resultsSec = document.getElementById('resultsSection');
+  if (resultsSec) {
+    if (['ai', 'cve', 'history'].includes(tabName)) {
+      resultsSec.style.display = 'none';
+    } else if (currentFindings && currentFindings.length > 0 && lastScannedLang !== 'idle') {
+      // Keep results visible across scanner tabs only when user hasn't switched to non-scanner utility views
+    }
+  }
 }
 
 // Sample Loaders
@@ -183,7 +294,7 @@ async function runCodeScan() {
   const runAi = document.getElementById('codeAiToggle').checked;
 
   if (!code) {
-    alert("Please paste or write some code to scan!");
+    showToast("Please paste or write some code to scan!", "error");
     return;
   }
 
@@ -194,19 +305,22 @@ async function runCodeScan() {
   showLoading("Scanning code across 25+ language SAST rules, taint dataflow & CVE database...");
 
   let findings = [];
-  try {
-    const res = await fetch('/api/scan', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, lang, run_ai: false }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      findings = data.findings || [];
-    } else {
-      findings = runClientSAST(code, lang);
-    }
-  } catch (e) {
+  let scannedViaBackend = false;
+  if (isBackendAvailable()) {
+    try {
+      const res = await fetch('/api/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, lang, run_ai: false }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        findings = data.findings || [];
+        scannedViaBackend = true;
+      }
+    } catch (e) {}
+  }
+  if (!scannedViaBackend) {
     findings = runClientSAST(code, lang);
   }
 
@@ -223,7 +337,7 @@ async function runCodeScan() {
 async function runHttpScan() {
   const request = document.getElementById('httpInput').value.trim();
   if (!request) {
-    alert("Please enter a raw HTTP request to inspect!");
+    showToast("Please enter a raw HTTP request to inspect!", "error");
     return;
   }
 
@@ -232,19 +346,22 @@ async function runHttpScan() {
   showLoading("Inspecting HTTP headers, JWTs, smuggling & injection vectors...");
 
   let findings = [];
-  try {
-    const res = await fetch('/api/scan/http', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ request, run_ai: false }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      findings = data.findings || [];
-    } else {
-      findings = runClientHttpSAST(request);
-    }
-  } catch (e) {
+  let scannedViaBackend = false;
+  if (isBackendAvailable()) {
+    try {
+      const res = await fetch('/api/scan/http', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ request, run_ai: false }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        findings = data.findings || [];
+        scannedViaBackend = true;
+      }
+    } catch (e) {}
+  }
+  if (!scannedViaBackend) {
     findings = runClientHttpSAST(request);
   }
 
@@ -261,7 +378,7 @@ async function runHttpScan() {
 async function runDepsScan() {
   const manifest = document.getElementById('depsInput').value.trim();
   if (!manifest) {
-    alert("Please paste a dependency manifest (package.json, requirements.txt, pom.xml, go.mod)!");
+    showToast("Please paste a dependency manifest (package.json, requirements.txt, pom.xml, go.mod)!", "error");
     return;
   }
 
@@ -291,7 +408,7 @@ async function runDepsScan() {
 
 async function runFileUploadScan() {
   if (!chosenFiles || chosenFiles.length === 0) {
-    alert("Please select or drop file(s) or a .zip archive first!");
+    showToast("Please select or drop file(s) or a .zip archive first!", "error");
     return;
   }
 
@@ -323,21 +440,23 @@ async function runFileUploadScan() {
     if (file.name.toLowerCase().endsWith('.zip')) {
       // Try FastAPI upload first if single zip and local server active
       let usedBackend = false;
-      try {
-        const fd = new FormData();
-        fd.append('file', file);
-        const res = await fetch('/api/scan/upload', { method: 'POST', body: fd });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.findings_by_file) {
-            Object.entries(data.findings_by_file).forEach(([p, fl]) => {
-              breakdown[p] = fl.map(x => ({ ...x, path: p }));
-              allFindings.push(...breakdown[p]);
-            });
-            usedBackend = true;
+      if (isBackendAvailable()) {
+        try {
+          const fd = new FormData();
+          fd.append('file', file);
+          const res = await fetch('/api/scan/upload', { method: 'POST', body: fd });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.findings_by_file) {
+              Object.entries(data.findings_by_file).forEach(([p, fl]) => {
+                breakdown[p] = fl.map(x => ({ ...x, path: p }));
+                allFindings.push(...breakdown[p]);
+              });
+              usedBackend = true;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       if (!usedBackend && typeof JSZip !== 'undefined') {
         try {
@@ -352,7 +471,7 @@ async function runFileUploadScan() {
             if (text && text.trim()) scanOneText(entry.name, text);
           }
         } catch (err) {
-          alert(`Could not extract ZIP archive: ${err.message}`);
+          showToast(`Could not extract ZIP archive: ${err.message}`, "error");
         }
       }
     } else {
@@ -399,19 +518,21 @@ async function runCveSearch() {
     }
   }
 
-  // Try local backend CVE search if active
-  try {
-    const res = await fetch(`/api/cve/search?q=${encodeURIComponent(rawQuery)}`);
-    if (res.ok) {
-      const d = await res.json();
-      (d.results || []).forEach(c => {
-        if (!seenIds.has(c.id)) {
-          seenIds.add(c.id);
-          matches.push({ id: c.id, score: c.score || 0, severity: c.severity || 'UNKNOWN', desc: c.description || c.desc || '' });
-        }
-      });
-    }
-  } catch (e) {}
+  // Try local backend CVE search only if running on a backend host
+  if (isBackendAvailable()) {
+    try {
+      const res = await fetch(`/api/cve/search?q=${encodeURIComponent(rawQuery)}`);
+      if (res.ok) {
+        const d = await res.json();
+        (d.results || []).forEach(c => {
+          if (!seenIds.has(c.id)) {
+            seenIds.add(c.id);
+            matches.push({ id: c.id, score: c.score || 0, severity: c.severity || 'UNKNOWN', desc: c.description || c.desc || '' });
+          }
+        });
+      }
+    } catch (e) {}
+  }
 
   // Live NVD NIST API v2.0 lookup
   try {
@@ -466,17 +587,33 @@ function searchFor(cwe) {
 }
 
 // ── AI CO-PILOT WORKSPACE (TAB 2) ──────────────────────────────────────────
+async function resolveAiOutput(prompt, maxTokens, backendPayload, localFallbackFn) {
+  const cloud = await callGeminiAi(prompt, maxTokens, backendPayload);
+  if (cloud && cloud.text) {
+    return { text: cloud.text, source: cloud.source };
+  }
+  const localText = localFallbackFn();
+  const note = cloud && cloud.warning
+    ? `> **Note:** Cloud API returned (${cloud.warning}). Automatically generated via **Built-in Deterministic Security Synthesis Engine**.\n\n`
+    : '';
+  return {
+    text: `${note}${localText}`,
+    source: 'Built-in Local Security Synthesis Engine'
+  };
+}
+
 function importFromCodeScanner() {
   const code = document.getElementById('codeInput').value;
   const lang = document.getElementById('codeLangSelect').value;
   if (!code.trim()) {
-    alert("Code Scanner tab is empty! Load a test sample first.");
+    showToast("Code Scanner tab is empty! Load a test sample first.", "error");
     return;
   }
   document.getElementById('aiCodeInput').value = code;
   if (lang !== 'auto') {
     document.getElementById('aiLangSelect').value = lang;
   }
+  showToast("Code imported into AI Security Co-Pilot.", "info");
 }
 
 function loadAiSample(type) {
@@ -501,7 +638,7 @@ async function runAiHubAnalysis() {
   const mode = document.querySelector('input[name="aiMode"]:checked')?.value || 'exploit';
 
   if (!code) {
-    alert("Please paste or write code for AI security analysis!");
+    showToast("Please paste or write code for AI security analysis!", "error");
     return;
   }
 
@@ -510,8 +647,11 @@ async function runAiHubAnalysis() {
   const title = document.getElementById('aiHubTitle');
 
   container.style.display = 'block';
-  output.innerHTML = '<div style="color:var(--accent-purple); padding:16px;"><i class="fa-solid fa-spinner fa-spin"></i> Gemini AI is analyzing code and generating exploit/patch intelligence...</div>';
+  output.innerHTML = '<div style="color:var(--accent-purple); padding:16px;"><i class="fa-solid fa-spinner fa-spin"></i> Running Security Synthesis (Cloud LLM / Local Exploit & Remediation Engine)...</div>';
   container.scrollIntoView({ behavior: 'smooth' });
+
+  const localFindings = runClientSAST(code, lang);
+  lastAiFindings = localFindings;
 
   let prompt = "";
   if (mode === 'exploit') {
@@ -555,26 +695,20 @@ Provide:
 4. **Defense-in-Depth Architecture**`;
   }
 
-  try {
-    const aiText = await callGeminiAi(prompt);
-    lastAiContext = `Code (${lang}):\n${code.slice(0, 3000)}\n\nPrior AI Report:\n${aiText.slice(0, 3000)}`;
-    output.innerHTML = marked.parse(aiText);
-  } catch (err) {
-    output.innerHTML = `
-      <div style="color: var(--accent-red); padding: 16px;">
-        <i class="fa-solid fa-triangle-exclamation"></i> <strong>AI Analysis Error:</strong> ${escapeHtml(err.message)}
-        <div style="margin-top: 10px; font-size: 0.85rem; color: var(--text-dim);">
-          Tip: You can configure your own Gemini API key in <a href="javascript:openKeyModal()" style="color: var(--accent-blue);">AI Key Settings</a>.
-        </div>
-      </div>
-    `;
-  }
+  const resolved = await resolveAiOutput(
+    prompt,
+    3200,
+    { code, lang, mode, findings: localFindings },
+    () => generateLocalSecuritySynthesis(mode, code, lang, localFindings)
+  );
+  lastAiContext = `Code (${lang}):\n${code.slice(0, 3000)}\n\nPrior AI Report:\n${resolved.text.slice(0, 3000)}`;
+  output.innerHTML = marked.parse(resolved.text);
 }
 
 function copyAiOutput() {
   const text = document.getElementById('aiHubOutput').innerText;
   navigator.clipboard.writeText(text);
-  alert("AI security report copied to clipboard!");
+  showToast("AI security report copied to clipboard!", "success");
 }
 
 // ── 1-CLICK AI AUDIT & HYBRID SECOND-PASS SCANNER ──────────────────────────
@@ -590,10 +724,12 @@ async function askAiAboutFinding(type, cwe, msg) {
 async function triggerFullAiReport(enableSecondPass = true) {
   const card = document.getElementById('aiAssessmentCard');
   const body = document.getElementById('aiAnalysisBody');
+  const badge = document.getElementById('aiModelBadge');
   card.style.display = 'block';
   body.innerHTML = '<div style="color:var(--accent-purple); padding:16px;"><i class="fa-solid fa-spinner fa-spin"></i> Running Hybrid AI Second-Pass (Zero-Day Hunt + Exploit PoC + Hardened Patch)...</div>';
   card.scrollIntoView({ behavior: 'smooth' });
 
+  lastAiFindings = currentFindings;
   const findingsList = currentFindings.map(f => `- ${f.type} (${f.cwe || 'Unknown'}, line ${f.line || '?'}): ${f.message} [${f.severity}]`).join('\n');
   const jsonInstruction = enableSecondPass ? `
 ALSO, hunt for ANY additional subtle, business-logic, auth-bypass, race condition, or modern CVE vulnerabilities missed by the regex/AST pass. At the VERY END of your response, include a fenced JSON block \`\`\`json_findings [...] \`\`\` listing ONLY NEWLY discovered vulnerabilities (array of objects with keys: type, message, severity ("ERROR"|"WARNING"|"INFO"), cwe, line (integer), recommendation, owasp). If none, return \`\`\`json_findings [] \`\`\`.` : '';
@@ -614,68 +750,66 @@ Provide a thorough audit report:
 3. **Complete Hardened Production Code Fix**
 4. **Remediation Checklist**${jsonInstruction}`;
 
-  try {
-    let aiText = await callGeminiAi(prompt);
+  const resolved = await resolveAiOutput(
+    prompt,
+    3200,
+    { code: lastScannedCode, lang: lastScannedLang, mode: 'audit', findings: currentFindings },
+    () => generateLocalSecuritySynthesis('audit', lastScannedCode, lastScannedLang, currentFindings)
+  );
+  let aiText = resolved.text;
+  if (badge) badge.textContent = resolved.source;
 
-    // Parse AI Second-Pass newly discovered vulnerabilities and merge into dashboard
-    const match = aiText.match(/```json_findings\s*([\s\S]*?)```/);
-    if (match) {
-      aiText = aiText.replace(match[0], '').trim();
-      try {
-        const aiFindings = JSON.parse(match[1].trim());
-        if (Array.isArray(aiFindings) && aiFindings.length > 0) {
-          const existingKeys = new Set(currentFindings.map(f => `${f.type}::${f.line}`));
-          let addedCount = 0;
-          aiFindings.forEach(af => {
-            if (!af || !af.type || !af.message) return;
-            const ln = parseInt(af.line || 1, 10);
-            const key = `${af.type}::${ln}`;
-            if (!existingKeys.has(key)) {
-              existingKeys.add(key);
-              currentFindings.push({
-                type: af.type,
-                message: af.message,
-                severity: ['ERROR', 'WARNING', 'INFO'].includes(af.severity) ? af.severity : 'WARNING',
-                cwe: af.cwe || 'CWE-20',
-                recommendation: af.recommendation || 'Remediate per security best practices.',
-                line: ln,
-                owasp: af.owasp || 'AI Deep Audit',
-                confidence: 'AI-VERIFIED',
-                aiDiscovered: true,
-                related_cves: EMBEDDED_CVE_DB[af.cwe] || []
-              });
-              addedCount++;
-            }
-          });
-          if (addedCount > 0) {
-            updateMetricsAndBadges(currentFindings, summarizeFindings(currentFindings));
-            applyFilter();
+  // Parse AI Second-Pass newly discovered vulnerabilities and merge into dashboard
+  const match = aiText.match(/```json_findings\s*([\s\S]*?)```/);
+  if (match) {
+    aiText = aiText.replace(match[0], '').trim();
+    try {
+      const aiFindings = JSON.parse(match[1].trim());
+      if (Array.isArray(aiFindings) && aiFindings.length > 0) {
+        const existingKeys = new Set(currentFindings.map(f => `${f.type}::${f.line}`));
+        let addedCount = 0;
+        aiFindings.forEach(af => {
+          if (!af || !af.type || !af.message) return;
+          const ln = parseInt(af.line || 1, 10);
+          const key = `${af.type}::${ln}`;
+          if (!existingKeys.has(key)) {
+            existingKeys.add(key);
+            currentFindings.push({
+              type: af.type,
+              message: af.message,
+              severity: ['ERROR', 'WARNING', 'INFO'].includes(af.severity) ? af.severity : 'WARNING',
+              cwe: af.cwe || 'CWE-20',
+              recommendation: af.recommendation || 'Remediate per security best practices.',
+              line: ln,
+              owasp: af.owasp || 'AI Deep Audit',
+              confidence: 'AI-VERIFIED',
+              aiDiscovered: true,
+              related_cves: EMBEDDED_CVE_DB[af.cwe] || []
+            });
+            addedCount++;
           }
+        });
+        if (addedCount > 0) {
+          updateMetricsAndBadges(currentFindings, summarizeFindings(currentFindings));
+          applyFilter();
         }
-      } catch (e) {}
-    }
-
-    lastAiContext = `Target (${lastScannedLang}):\n${lastScannedCode.slice(0, 3000)}\n\nAudit Report:\n${aiText.slice(0, 3000)}`;
-    body.innerHTML = marked.parse(aiText);
-  } catch (err) {
-    body.innerHTML = `
-      <div style="color: var(--accent-red); padding: 12px;">
-        <i class="fa-solid fa-circle-exclamation"></i> <strong>AI Audit Error:</strong> ${escapeHtml(err.message)}
-        <div style="margin-top: 6px; font-size: 0.85rem; color: var(--text-dim);">
-          Check your network or update your API key in <a href="javascript:openKeyModal()" style="color: var(--accent-blue);">AI Settings</a>.
-        </div>
-      </div>
-    `;
+      }
+    } catch (e) {}
   }
+
+  lastAiContext = `Target (${lastScannedLang}):\n${lastScannedCode.slice(0, 3000)}\n\nAudit Report:\n${aiText.slice(0, 3000)}`;
+  body.innerHTML = marked.parse(aiText);
 }
 
 async function triggerHttpAiReport(rawReq) {
   const card = document.getElementById('aiAssessmentCard');
   const body = document.getElementById('aiAnalysisBody');
+  const badge = document.getElementById('aiModelBadge');
   card.style.display = 'block';
-  body.innerHTML = '<div style="color:var(--accent-purple); padding:16px;"><i class="fa-solid fa-spinner fa-spin"></i> Gemini AI is inspecting raw HTTP stream for exploitation vectors...</div>';
+  body.innerHTML = '<div style="color:var(--accent-purple); padding:16px;"><i class="fa-solid fa-spinner fa-spin"></i> Inspecting raw HTTP stream for exploitation vectors...</div>';
   card.scrollIntoView({ behavior: 'smooth' });
 
+  lastAiFindings = currentFindings;
   const prompt = `You are a Red Team Web Penetration Tester. Analyze this raw HTTP request:
 
 \`\`\`http
@@ -688,13 +822,15 @@ Provide:
 3. **Backend Impact**
 4. **Server-Side & Edge WAF Hardening**`;
 
-  try {
-    const aiText = await callGeminiAi(prompt);
-    lastAiContext = `HTTP Request:\n${rawReq}\n\nAnalysis:\n${aiText.slice(0, 3000)}`;
-    body.innerHTML = marked.parse(aiText);
-  } catch (err) {
-    body.innerHTML = `<div style="color: var(--accent-red);">AI HTTP Inspection Error: ${escapeHtml(err.message)}</div>`;
-  }
+  const resolved = await resolveAiOutput(
+    prompt,
+    3200,
+    { code: rawReq, lang: 'http', mode: 'exploit', findings: currentFindings },
+    () => generateLocalSecuritySynthesis('exploit', rawReq, 'http', currentFindings)
+  );
+  if (badge) badge.textContent = resolved.source;
+  lastAiContext = `HTTP Request:\n${rawReq}\n\nAnalysis:\n${resolved.text.slice(0, 3000)}`;
+  body.innerHTML = marked.parse(resolved.text);
 }
 
 async function sendAiFollowup(source) {
@@ -707,16 +843,17 @@ async function sendAiFollowup(source) {
 
   const block = document.createElement('div');
   block.className = 'ai-followup-exchange';
-  block.innerHTML = `<div class="followup-q"><strong>You:</strong> ${escapeHtml(question)}</div><div class="followup-a"><i class="fa-solid fa-spinner fa-spin"></i> Thinking...</div>`;
+  block.innerHTML = `<div class="followup-q"><strong>You:</strong> ${escapeHtml(question)}</div><div class="followup-a"><i class="fa-solid fa-spinner fa-spin"></i> Synthesizing security guidance...</div>`;
   targetBody.appendChild(block);
 
   const prompt = `Context of security audit:\n${lastAiContext}\n\nSecurity Researcher Follow-up Question: ${question}\n\nProvide a concise, technically accurate security response with code examples if helpful.`;
-  try {
-    const ans = await callGeminiAi(prompt, 1800);
-    block.querySelector('.followup-a').innerHTML = marked.parse(ans);
-  } catch (e) {
-    block.querySelector('.followup-a').innerHTML = `<span style="color:var(--accent-red);">Error: ${escapeHtml(e.message)}</span>`;
-  }
+  const resolved = await resolveAiOutput(
+    prompt,
+    1800,
+    null,
+    () => answerLocalSecurityFollowup(question, lastAiFindings.length ? lastAiFindings : currentFindings)
+  );
+  block.querySelector('.followup-a').innerHTML = marked.parse(resolved.text);
 }
 
 // ── RENDER RESULTS & POSTURE METRICS ───────────────────────────────────────
@@ -770,6 +907,9 @@ function renderResults(findings, summary, aiAnalysis) {
   }
 
   activeFilter = 'ALL';
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  const allChip = document.querySelector(`.filter-chip[onclick*="filterFindings('ALL'"]`);
+  if (allChip) allChip.classList.add('active');
   applyFilter();
 
   const aiCard = document.getElementById('aiAssessmentCard');
@@ -784,10 +924,11 @@ function renderResults(findings, summary, aiAnalysis) {
   section.scrollIntoView({ behavior: 'smooth' });
 }
 
-function filterFindings(sev) {
+function filterFindings(sev, btnEl) {
   activeFilter = sev;
   document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
-  event.currentTarget.classList.add('active');
+  const targetBtn = btnEl || (typeof event !== 'undefined' && event?.currentTarget) || document.querySelector(`.filter-chip[onclick*="filterFindings('${sev}'"]`);
+  if (targetBtn) targetBtn.classList.add('active');
   applyFilter();
 }
 
@@ -886,6 +1027,8 @@ function escapeHtml(str) {
 }
 
 function showLoading(text) {
+  const resultsSec = document.getElementById('resultsSection');
+  if (resultsSec) resultsSec.style.display = 'none';
   document.getElementById('loadingText').textContent = text;
   document.getElementById('loadingIndicator').style.display = 'flex';
 }
@@ -956,7 +1099,7 @@ function clearScanHistory() {
 // ── EXPORT REPORTS (SARIF 2.1.0, JSON, MARKDOWN) ───────────────────────────
 function exportReport(format) {
   if (currentFindings.length === 0) {
-    alert("No findings to export!");
+    showToast("No findings to export!", "error");
     return;
   }
 
@@ -1394,7 +1537,7 @@ async function confirmDeleteAccount() {
     try {
       await auth.currentUser.delete();
       closeDeleteAccountModal();
-      alert("Your account and security researcher profile have been permanently deleted from Firebase.");
+      showToast("Your account and security researcher profile have been permanently deleted.", "success");
     } catch (error) {
       console.error("Firebase delete account error:", error);
       if (error.code === 'auth/requires-recent-login') {
@@ -1540,10 +1683,25 @@ async function triggerGatewayGuest() {
   }
 }
 
-async function triggerGatewaySocial(providerName) {
+function isAuthModalOpen() {
+  const m = document.getElementById('authModal');
+  return m && m.style.display !== 'none' && m.style.display !== '';
+}
+
+function showActiveAuthAlert(msg, type = 'error') {
+  if (isAuthModalOpen()) showAuthAlert(msg, type);
+  else showGatewayAlert(msg, type);
+}
+
+function clearActiveAuthAlert() {
+  clearAuthAlert();
   clearGatewayAlert();
+}
+
+async function triggerGatewaySocial(providerName) {
+  clearActiveAuthAlert();
   if (!auth) {
-    showGatewayAlert("Authentication service is initializing. Please wait a moment.");
+    showActiveAuthAlert("Authentication service is initializing. Please wait a moment.");
     return;
   }
 
@@ -1552,53 +1710,53 @@ async function triggerGatewaySocial(providerName) {
     provider.addScope('email');
     provider.addScope('profile');
     try {
-      showGatewayAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to Google...', 'info');
+      showActiveAuthAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to Google...', 'info');
       await auth.signInWithPopup(provider);
-      clearGatewayAlert();
+      clearActiveAuthAlert();
       closeAuthModal();
     } catch (error) {
       console.error("Google popup error:", error);
       if (error.code === 'auth/popup-blocked') {
-        showGatewayAlert("Popup was blocked by your browser. Redirecting to Google Sign-In...", "info");
+        showActiveAuthAlert("Popup was blocked by your browser. Redirecting to Google Sign-In...", "info");
         await auth.signInWithRedirect(provider);
       } else if (error.code === 'auth/popup-closed-by-user') {
-        clearGatewayAlert();
+        clearActiveAuthAlert();
       } else {
-        showGatewayAlert(error.message, "error");
+        showActiveAuthAlert(error.message, "error");
       }
     }
   } else if (providerName === 'github') {
     const provider = new firebase.auth.GithubAuthProvider();
     try {
-      showGatewayAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to GitHub...', 'info');
+      showActiveAuthAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to GitHub...', 'info');
       await auth.signInWithPopup(provider);
-      clearGatewayAlert();
+      clearActiveAuthAlert();
       closeAuthModal();
     } catch (error) {
       console.error("GitHub popup error:", error);
       if (error.code === 'auth/operation-not-allowed' || error.code === 'auth/configuration-not-found') {
-        showGatewayAlert("GitHub Sign-In requires Client ID & Secret in Firebase Console. Please sign in with <strong>Google</strong> or <strong>Email & Password</strong>.", "error");
+        showActiveAuthAlert("GitHub Sign-In requires Client ID & Secret in Firebase Console. Please sign in with <strong>Google</strong> or <strong>Email & Password</strong>.", "error");
       } else if (error.code === 'auth/popup-closed-by-user') {
-        clearGatewayAlert();
+        clearActiveAuthAlert();
       } else {
-        showGatewayAlert(error.message, "error");
+        showActiveAuthAlert(error.message, "error");
       }
     }
   } else if (providerName === 'microsoft') {
     const provider = new firebase.auth.OAuthProvider('microsoft.com');
     try {
-      showGatewayAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to Microsoft...', 'info');
+      showActiveAuthAlert('<i class="fa-solid fa-spinner fa-spin"></i> Connecting to Microsoft...', 'info');
       await auth.signInWithPopup(provider);
-      clearGatewayAlert();
+      clearActiveAuthAlert();
       closeAuthModal();
     } catch (error) {
       console.error("Microsoft popup error:", error);
       if (error.code === 'auth/operation-not-allowed' || error.code === 'auth/configuration-not-found') {
-        showGatewayAlert("Microsoft Sign-In requires Azure AD configuration in Firebase Console. Please sign in with <strong>Google</strong> or <strong>Email & Password</strong>.", "error");
+        showActiveAuthAlert("Microsoft Sign-In requires Azure AD configuration in Firebase Console. Please sign in with <strong>Google</strong> or <strong>Email & Password</strong>.", "error");
       } else if (error.code === 'auth/popup-closed-by-user') {
-        clearGatewayAlert();
+        clearActiveAuthAlert();
       } else {
-        showGatewayAlert(error.message, "error");
+        showActiveAuthAlert(error.message, "error");
       }
     }
   }

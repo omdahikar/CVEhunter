@@ -80,7 +80,7 @@ UNIVERSAL_SECRET_RULES = [
         "MEDIUM",
     ),
     (
-        r"\bsk-(?:proj-|ant-api\d+-)?[A-Za-z0-9\-_]{20,}\b",
+        r"\bsk-(?:proj-[A-Za-z0-9\-_]{20,}|ant-api\d+-[A-Za-z0-9\-_]{20,}|[A-Za-z0-9]{32,})\b",
         "ai-provider-api-key-exposed",
         "OpenAI / Anthropic / AI Provider Secret Key exposed — attackers can drain quotas or access fine-tuned data.",
         "ERROR",
@@ -168,7 +168,12 @@ def analyze_universal(code: str, include_generic_fallback: bool = False) -> List
     """
     findings: List[Dict] = []
 
-    # 1. Generic hardcoded credential pattern (preserves existing CWE-798 contract)
+    # 1. Specific cloud/SaaS secret patterns first
+    specific_findings = run_regex_rules(code, UNIVERSAL_SECRET_RULES, flags=re.MULTILINE)
+    findings.extend(specific_findings)
+    seen_lines = {f["line"] for f in specific_findings}
+
+    # 2. Generic hardcoded credential pattern (avoid duplicate on lines caught by specific cloud rules)
     secret_pattern = (
         r"(?i)"
         r"(api[_-]?key|apikey|secret[_-]?key|password|passwd|db[_-]?pass|"
@@ -176,9 +181,10 @@ def analyze_universal(code: str, include_generic_fallback: bool = False) -> List
         r"jwt[_-]?secret|encryption[_-]?key|signing[_-]?key)"
         r"\s*[=:]\s*['\"]([A-Za-z0-9_\-\.+/]{8,})['\"]"
     )
-    seen_lines = set()
     for match in re.finditer(secret_pattern, code):
         ln = line_of(code, match.start())
+        if ln in seen_lines:
+            continue
         seen_lines.add(ln)
         findings.append(
             make_finding(
@@ -192,9 +198,6 @@ def analyze_universal(code: str, include_generic_fallback: bool = False) -> List
                 owasp="A07:2021 - Identification and Authentication Failures",
             )
         )
-
-    # 2. Specific cloud/SaaS secret patterns
-    findings.extend(run_regex_rules(code, UNIVERSAL_SECRET_RULES, flags=re.MULTILINE))
 
     # 3. High-entropy secret detection for assignments not already caught
     entropy_assign = re.compile(

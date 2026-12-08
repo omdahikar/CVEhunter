@@ -9,7 +9,7 @@ from src.langs.common import run_regex_rules
 
 PHP_RULES = [
     (
-        r"(?i)(mysqli_query|mysql_query|pg_query|mssql_query|sqlite_query)\s*\([^)]*[\"'].*?\.\s*\$",
+        r"""(?i)(?:mysqli_query|mysql_query|pg_query|mssql_query|sqlite_query)\s*\([^)]*["'].*?\.\s*\$|(?:"(?:SELECT|INSERT|UPDATE|DELETE)\b[^\n"]*"|'(?:SELECT|INSERT|UPDATE|DELETE)\b[^\n']*')\s*\.\s*\$""",
         "php-sql-injection-concat",
         "SQL query built by concatenating a PHP variable — classic SQL injection.",
         "ERROR",
@@ -36,7 +36,7 @@ PHP_RULES = [
         "A03:2021 - Injection",
     ),
     (
-        r"(?i)(shell_exec|exec|system|passthru|popen|proc_open)\s*\(\s*\$|`[^`]*\$",
+        r"(?i)(?:shell_exec|exec|system|passthru|popen|proc_open)\s*\([^)]*\$|`[^`]*\$",
         "php-command-injection",
         "User-controlled variable passed to a shell execution function — OS command injection.",
         "ERROR",

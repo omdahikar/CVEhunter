@@ -73,7 +73,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-auth-compat.js"></script>
 
   <!-- App Stylesheet -->
-  <link rel="stylesheet" href="/style.css?v=3.3.1">
+  <link rel="stylesheet" href="/style.css?v=3.4.0">
 </head>
 <body>
 
@@ -90,8 +90,8 @@
     <div class="nav-status-items">
       <div class="status-pill online"><span class="pulse-dot"></span> Live Global Engine</div>
       <div class="status-pill db-pill" id="cveDbCount"><i class="fa-solid fa-database"></i> 856+ CVEs</div>
-      <button class="status-pill ai-pill-btn" onclick="openKeyModal()" title="Click to view or change AI configuration">
-        <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="aiModelStatusBadge">Gemini 2.5 Flash (Active)</span> <i class="fa-solid fa-gear" style="font-size:0.75rem; margin-left:4px;"></i>
+      <button class="status-pill ai-pill-btn" onclick="openKeyModal()" title="Click to configure Gemini / OpenRouter or Built-in AI">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> <span id="aiModelStatusBadge">Built-in AI Synthesis</span> <i class="fa-solid fa-gear" style="font-size:0.75rem; margin-left:4px;"></i>
       </button>
 
       <!-- Auth Section -->
@@ -683,10 +683,10 @@
       <!-- Severity Filter Buttons -->
       <div class="filter-bar">
         <span class="filter-label">Filter Findings:</span>
-        <button class="filter-chip active" onclick="filterFindings('ALL')">All Findings (<span id="countAll">0</span>)</button>
-        <button class="filter-chip error" onclick="filterFindings('ERROR')">🔴 Critical / Errors (<span id="countError">0</span>)</button>
-        <button class="filter-chip warning" onclick="filterFindings('WARNING')">🟡 Warnings (<span id="countWarning">0</span>)</button>
-        <button class="filter-chip info" onclick="filterFindings('INFO')">🔵 Informational (<span id="countInfo">0</span>)</button>
+        <button class="filter-chip active" onclick="filterFindings('ALL', this)">All Findings (<span id="countAll">0</span>)</button>
+        <button class="filter-chip error" onclick="filterFindings('ERROR', this)">🔴 Critical / Errors (<span id="countError">0</span>)</button>
+        <button class="filter-chip warning" onclick="filterFindings('WARNING', this)">🟡 Warnings (<span id="countWarning">0</span>)</button>
+        <button class="filter-chip info" onclick="filterFindings('INFO', this)">🔵 Informational (<span id="countInfo">0</span>)</button>
       </div>
 
       <!-- Findings List -->
@@ -810,9 +810,9 @@
         </div>
 
         <div style="background: rgba(11, 17, 30, 0.7); border: 1px solid var(--border-color); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 20px; font-size: 0.82rem;">
-          <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
-            <span style="color: var(--text-dim);">Account UID:</span>
-            <span id="profileModalUid" style="font-family: var(--font-mono); color: var(--text-muted); max-width: 200px; overflow: hidden; text-overflow: ellipsis;">-</span>
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px;">
+            <span style="color: var(--text-dim); flex-shrink: 0;">Account UID:</span>
+            <span id="profileModalUid" style="font-family: var(--font-mono); color: var(--text-muted); max-width: 240px; word-break: break-all; font-size: 0.78rem; text-align: right;">-</span>
           </div>
           <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
             <span style="color: var(--text-dim);">Created At:</span>
@@ -878,17 +878,21 @@
       </div>
       <div class="modal-body">
         <p style="font-size: 0.88rem; color: var(--text-muted); margin-bottom: 16px;">
-          CVEHunterAI is configured with <strong>Google Gemini 2.5 Flash</strong>. You can enter your own free Google Gemini API key below (stored privately in your browser's localStorage).
+          CVEHunterAI includes an always-on <strong>Built-in Local Security Synthesis Engine</strong> (no API key required). Optionally add your own <strong>Google Gemini</strong> or <strong>OpenRouter</strong> API key below for cloud LLM deep synthesis (stored privately in your browser's localStorage).
         </p>
         <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); display: block; margin-bottom: 6px;">
-          Google Gemini API Key:
+          Google Gemini API Key (Optional):
         </label>
-        <input type="password" id="customApiKeyInput" class="cyber-input" style="width: 100%; margin-bottom: 10px;" placeholder="AIzaSy...">
+        <input type="password" id="customApiKeyInput" class="cyber-input" style="width: 100%; margin-bottom: 12px;" placeholder="AIzaSy...">
+        <label style="font-size: 0.85rem; font-weight: 600; color: var(--text-main); display: block; margin-bottom: 6px;">
+          OpenRouter API Key (Optional Fallback):
+        </label>
+        <input type="password" id="customOpenRouterKeyInput" class="cyber-input" style="width: 100%; margin-bottom: 10px;" placeholder="sk-or-v1-...">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 8px;">
           <a href="https://aistudio.google.com/app/apikey" target="_blank" style="color: var(--accent-blue); font-size: 0.8rem; text-decoration: none;">
             <i class="fa-solid fa-arrow-up-right-from-square"></i> Get free Gemini API key (no credit card)
           </a>
-          <button class="preset-btn" onclick="resetDefaultKey()">Use Built-in Default Key</button>
+          <button class="preset-btn" onclick="resetDefaultKey()">Use Local Synthesis (No Key)</button>
         </div>
       </div>
       <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -904,7 +908,7 @@
     <div>Supports OWASP Top 10 · SANS Top 25 · MITRE CWE · Real-time NVD CVE Scoring</div>
   </footer>
 
-  <script src="/sast-engine.js?v=3.3.1"></script>
-  <script src="/app.js?v=3.3.1"></script>
+  <script src="/sast-engine.js?v=3.4.0"></script>
+  <script src="/app.js?v=3.4.0"></script>
 </body>
 </html>

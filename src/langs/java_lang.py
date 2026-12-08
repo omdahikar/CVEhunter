@@ -28,7 +28,7 @@ JAVA_RULES = [
         "A03:2021 - Injection",
     ),
     (
-        r'(?i)(?:InitialContext|Context)\s*\(\s*\)\.lookup\s*\(|\$\{jndi:(?:ldap|rmi|dns):',
+        r'(?i)(?:InitialContext|Context)\s*\(\s*\)\.lookup\s*\(|\b\w*[Cc]tx\.lookup\s*\(|\$\{jndi:(?:ldap|rmi|dns):',
         "java-jndi-injection-rce",
         "JNDI lookup with dynamic input — remote code execution (RCE) via malicious LDAP/RMI servers (Log4j/JNDI vector).",
         "ERROR",

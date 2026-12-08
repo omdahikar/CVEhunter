@@ -119,3 +119,25 @@ class TestIaCSecretsAndSCADeps:
         assert any(c["id"] == "CVE-2014-0160" for c in heartbleed)
         nextjs = search_cves_keyword("CVE-2025-29927", db)
         assert any(c["id"] == "CVE-2025-29927" for c in nextjs)
+
+    def test_qa_regression_patterns_and_secret_dedup(self):
+        php_code = '$sql = "SELECT * FROM users WHERE name=\'" . $name . "\'";\nsystem("ping -c 1 " . $host);'
+        php_types = {f["type"] for f in analyzer.analyze_code(php_code, lang="php")}
+        assert "php-sql-injection-concat" in php_types
+        assert "php-command-injection" in php_types
+
+        java_code = 'InitialContext ctx = new InitialContext();\nObject o = ctx.lookup(userUrl);'
+        java_types = {f["type"] for f in analyzer.analyze_code(java_code, lang="java")}
+        assert "java-jndi-injection-rce" in java_types
+
+        cs_code = 'ServicePointManager.ServerCertificateValidationCallback += (s, c, ch, err) => true;'
+        cs_types = {f["type"] for f in analyzer.analyze_code(cs_code, lang="csharp")}
+        assert "csharp-tls-validation-bypass" in cs_types
+
+        secret_code = 'API_KEY = "sk-proj-supersecretkeyvalue1234567890abcdef"\n'
+        secret_findings = [
+            f for f in analyzer.analyze_code(secret_code, lang="python")
+            if f.get("line") == 1
+        ]
+        assert len(secret_findings) == 1
+

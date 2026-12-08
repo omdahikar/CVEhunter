@@ -54,7 +54,7 @@ CSHARP_RULES = [
         "A03:2021 - Injection",
     ),
     (
-        r"ServerCertificateCustomValidationCallback\s*=.*=>\s*true|ServerCertificateValidationCallback\s*\+=.*=>\s*true",
+        r"ServerCertificate(?:Custom)?ValidationCallback\s*(?:\+?=)\s*[^;]*=>\s*true",
         "csharp-tls-validation-bypass",
         "TLS certificate validation callback unconditionally returns true — disables HTTPS trust (MITM).",
         "ERROR",
